@@ -98,7 +98,7 @@
                         @if ($tournament->venue)
                             <div class="note">
                                 <strong>Venue:</strong>
-                                {{ $tournament->venue }}
+                                {{ \App\Support\Barangays::display($tournament->venue) }}
                             </div>
                         @endif
 
@@ -121,6 +121,13 @@
                                 <i class="fa-solid fa-pen" aria-hidden="true"></i>
                                 Edit
                             </a>
+
+                            @if (\App\Models\Bracket::supported())
+                                <a href="{{ route('admin.tournaments.bracket', $tournament) }}" class="button button-light button-sm">
+                                    <i class="fa-solid fa-sitemap" aria-hidden="true"></i>
+                                    Bracket
+                                </a>
+                            @endif
 
                             @if ($tournament->isManageable())
                                 <form action="{{ route('tournaments.select', $tournament) }}" method="POST" class="inline-form">

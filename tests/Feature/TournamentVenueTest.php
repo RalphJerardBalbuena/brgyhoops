@@ -55,19 +55,19 @@ class TournamentVenueTest extends TestCase
     {
         $this->actingAs($this->admin)
             ->post(route('admin.tournaments.store'), $this->storePayload([
-                'venue' => 'San Isidro Covered Court, Quezon City',
+                'venue' => 'HOLY CHILD II',
             ]))
             ->assertRedirect(route('admin.tournaments.index'))
             ->assertSessionHasNoErrors();
 
         $this->assertSame(
-            'San Isidro Covered Court, Quezon City',
+            'HOLY CHILD II',
             Tournament::where('name', 'Venue Cup')->value('venue')
         );
 
         $this->actingAs($this->admin)
             ->get(route('admin.tournaments.index'))
-            ->assertSee('San Isidro Covered Court, Quezon City');
+            ->assertSee('HOLY CHILD II');
     }
 
     public function test_venue_is_optional(): void

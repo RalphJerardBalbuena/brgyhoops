@@ -7,6 +7,8 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Schema;
 
 class User extends Authenticatable
 {
@@ -17,11 +19,13 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'birthdate',
     ];
 
     protected $hidden = [
         'password',
         'remember_token',
+        'birthdate',
     ];
 
     protected function casts(): array
@@ -29,7 +33,24 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'birthdate' => 'date',
         ];
+    }
+
+    /**
+     * Whether the users.birthdate column exists (its migration has run).
+     */
+    public static function supportsBirthdate(): bool
+    {
+        return Schema::hasColumn('users', 'birthdate');
+    }
+
+    /**
+     * Age in whole years on the given date. Requires a birthdate.
+     */
+    public function ageOn(CarbonInterface $date): int
+    {
+        return (int) $this->birthdate->diffInYears($date);
     }
 
     public function tournaments(): BelongsToMany

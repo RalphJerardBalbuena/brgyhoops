@@ -4,13 +4,14 @@
 
 @php
     // Null when the tournament has no venue yet (or the venue column is not migrated).
-    $tournamentVenue = \App\Support\GoogleMaps::usableVenue($tournament?->venue);
+    // A barangay venue is qualified with the municipality for the map (S4.11).
+    $tournamentVenue = \App\Support\GoogleMaps::usableVenue(\App\Support\Barangays::mapQuery($tournament?->venue));
 @endphp
 
 @section('content')
     @if ($tournament)
         <x-page-header
-            kicker="Inter-Barangay Basketball Tournament Information"
+            kicker="Alangalang Leyte Basketball Tournaments"
             icon="fa-basketball"
             :title="$tournament->name"
             :description="$tournament->description ?: 'View tournament updates, participating teams, upcoming games, and announcements.'"
@@ -59,6 +60,13 @@
                         <h2>At a Glance</h2>
                         <p>Public tournament information available to everyone.</p>
                     </div>
+
+                    @if ($tournament && \App\Models\Bracket::supported() && $tournament->bracket()->exists())
+                        <a href="{{ route('public.bracket', $tournament) }}" class="button button-primary button-sm">
+                            <i class="fa-solid fa-sitemap" aria-hidden="true"></i>
+                            View bracket
+                        </a>
+                    @endif
                 </div>
 
                 <div class="grid grid-4">
@@ -97,6 +105,12 @@
                     </div>
                 </div>
             </section>
+
+            @if ($tournament)
+                <section class="page-section">
+                    <x-tournament-published-details :tournament="$tournament" />
+                </section>
+            @endif
 
             {{-- Tournament primary venue (Google Maps Embed API) --}}
             @if ($tournament)
@@ -312,6 +326,69 @@
                 </section>
             @endif
 
+            {{-- S4.10: published results and standings (approved teams only) --}}
+            @if ($tournament)
+                <section class="page-section" data-public-results>
+                    <div class="section-heading">
+                        <div>
+                            <div class="section-kicker">Results</div>
+                            <h2>Completed Games</h2>
+                        </div>
+                    </div>
+
+                    @if ($results->isNotEmpty())
+                        <div class="grid grid-2">
+                            @foreach ($results as $game)
+                                <div class="card">
+                                    <h3 class="card-title mb-0">
+                                        {{ $game->homeTeam?->name ?? 'Home Team' }} {{ $game->home_score }}
+                                        <span class="text-red">–</span>
+                                        {{ $game->away_score }} {{ $game->awayTeam?->name ?? 'Away Team' }}
+                                    </h3>
+                                    <p class="card-text">{{ $game->scheduled_at?->format('F d, Y') }}</p>
+                                </div>
+                            @endforeach
+                        </div>
+                    @else
+                        <p class="card-text">No results yet.</p>
+                    @endif
+                </section>
+
+                <section class="page-section" data-public-standings>
+                    <div class="section-heading">
+                        <div>
+                            <div class="section-kicker">Standings</div>
+                            <h2>Team Standings</h2>
+                            <p>2 points for a win, 1 point for a loss.</p>
+                        </div>
+                    </div>
+
+                    @if ($standings !== [])
+                        <div class="card">
+                            <table class="table" style="width: 100%;">
+                                <thead>
+                                    <tr><th scope="col">#</th><th scope="col">Team</th><th scope="col">P</th><th scope="col">W</th><th scope="col">L</th><th scope="col">Pts</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach ($standings as $index => $row)
+                                        <tr>
+                                            <td>{{ $index + 1 }}</td>
+                                            <td>{{ $row['team']->name }}</td>
+                                            <td>{{ $row['played'] }}</td>
+                                            <td>{{ $row['wins'] }}</td>
+                                            <td>{{ $row['losses'] }}</td>
+                                            <td>{{ $row['points'] }}</td>
+                                        </tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    @else
+                        <p class="card-text">No approved teams yet.</p>
+                    @endif
+                </section>
+            @endif
+
             <!-- Announcements -->
             <section class="page-section">
                 <div class="section-heading">
@@ -322,21 +399,32 @@
                     </div>
                 </div>
 
-                <div class="card card-ring">
-                    <div class="card-top">
-                        <div class="card-icon">
-                            <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
-                        </div>
-                        <span class="card-subtitle">{{ $tournament?->name ?? 'Tournament Update' }}</span>
+                @if (($announcements ?? collect())->isNotEmpty())
+                    @include('announcements._list', ['announcements' => $announcements])
+
+                    <div class="button-row" style="margin-top: 16px;">
+                        <a href="{{ route('public.announcements', $tournament ? ['tournament' => $tournament->id] : []) }}" class="button button-light button-sm">
+                            All announcements
+                            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                        </a>
                     </div>
+                @else
+                    <div class="card card-ring">
+                        <div class="card-top">
+                            <div class="card-icon">
+                                <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+                            </div>
+                            <span class="card-subtitle">{{ $tournament?->name ?? 'Tournament Update' }}</span>
+                        </div>
 
-                    <h3 class="card-title">Tournament Announcement</h3>
+                        <h3 class="card-title">No announcements yet</h3>
 
-                    <p class="card-text">
-                        Tournament announcements and important updates
-                        will appear here.
-                    </p>
-                </div>
+                        <p class="card-text">
+                            Tournament announcements and important updates
+                            will appear here.
+                        </p>
+                    </div>
+                @endif
             </section>
         </div>
     </div>

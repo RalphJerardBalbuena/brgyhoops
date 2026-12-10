@@ -43,6 +43,9 @@ class TournamentFormatTest extends TestCase
             'end_date' => '2026-11-20',
             'tournament_format' => 'single_elimination',
             'finals_format' => 'best_of_3',
+            // S4.9: groups and qualifiers are required for the combination format.
+            'group_count' => 2,
+            'qualifiers_per_group' => 1,
         ], $overrides);
     }
 
@@ -278,7 +281,8 @@ class TournamentFormatTest extends TestCase
             ->assertDontSee('<option value="single_round_robin" selected', false)
             ->assertDontSee('<option value="single_game" selected', false);
 
-        // Managers can still apply under the existing rules.
+        // Managers can still apply under the existing rules (with their team, S4.5).
+        $this->giveTeam($this->manager, $legacy);
         $this->actingAs($this->manager)
             ->post(route('manager.open-tournaments.apply', $legacy))
             ->assertSessionHas('success');

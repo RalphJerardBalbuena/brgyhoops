@@ -293,3 +293,80 @@
         animation-duration: 1.6s;
     }
 }
+
+/* =========================================================
+   Payment proof review (admin): thumbnail + enlarged viewer
+   ========================================================= */
+.payment-review {
+    margin-top: 16px;
+}
+
+.payment-proof-missing {
+    border-left-color: var(--red);
+    background: var(--red-soft);
+}
+
+.payment-proof-thumb {
+    position: relative;
+    display: inline-block;
+    max-width: 100%;
+    margin-top: 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    background: var(--light);
+    cursor: zoom-in;
+}
+
+.payment-proof-thumb img {
+    display: block;
+    width: 260px;
+    max-width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+}
+
+.payment-proof-zoom {
+    position: absolute;
+    right: 8px;
+    bottom: 8px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(17, 19, 24, .78);
+    color: var(--white);
+    font-size: .75rem;
+    font-weight: 700;
+}
+
+.payment-proof-dialog {
+    width: min(960px, calc(100vw - 32px));
+    max-height: calc(100vh - 32px);
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius);
+    background: var(--white);
+}
+
+.payment-proof-dialog::backdrop {
+    background: rgba(17, 19, 24, .75);
+}
+
+.payment-proof-dialog-bar {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--white);
+    border-bottom: 1px solid var(--border);
+}
+
+.payment-proof-dialog img {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: var(--light);
+}

@@ -3,11 +3,36 @@
 namespace App\Http\Controllers;
 
 use App\Models\Tournament;
+use App\Support\Barangays;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
 class AdminTournamentController extends Controller
 {
+    /**
+     * Field names as admins see them on the form, so server messages say
+     * e.g. "The tournament format field is required." (they match the labels
+     * the browser-side validation uses).
+     */
+    private const FIELD_NAMES = [
+        'name' => 'tournament name',
+        'type' => 'tournament type',
+        'tournament_format' => 'tournament format',
+        'finals_format' => 'finals format',
+        'group_count' => 'number of groups',
+        'qualifiers_per_group' => 'qualifiers per group',
+        'venue' => 'primary venue',
+        'entry_fee' => 'entry fee',
+        'prize_pool' => 'prize pool',
+        'start_date' => 'start date',
+        'end_date' => 'end date',
+        'age_category' => 'age category',
+        'min_age' => 'minimum age',
+        'max_age' => 'maximum age',
+        'rules' => 'rules',
+        'description' => 'description',
+    ];
+
     /**
      * Ensure only admins can manage tournaments.
      */
@@ -45,8 +70,9 @@ class AdminTournamentController extends Controller
         $venueSupported = Tournament::supportsVenue();
         $prizePoolSupported = Tournament::supportsPrizePool();
         $formatsSupported = Tournament::supportsFormats();
+        $eligibilitySupported = Tournament::supportsEligibility();
 
-        return view('admin.tournaments.create', compact('venueSupported', 'prizePoolSupported', 'formatsSupported'));
+        return view('admin.tournaments.create', compact('venueSupported', 'prizePoolSupported', 'formatsSupported', 'eligibilitySupported'));
     }
 
     /**
@@ -59,7 +85,7 @@ class AdminTournamentController extends Controller
     {
         $this->authorizeAdmin();
 
-        $validated = $request->validate($this->tournamentRules());
+        $validated = $request->validate($this->tournamentRules(), [], self::FIELD_NAMES);
 
         $attributes = $this->tournamentAttributes($validated);
 
@@ -79,6 +105,8 @@ class AdminTournamentController extends Controller
             $attributes['tournament_format'] = $validated['tournament_format'];
             $attributes['finals_format'] = $validated['finals_format'];
         }
+
+        $attributes += $this->eligibilityAttributes($request, $validated);
 
         Tournament::create($attributes);
 
@@ -100,8 +128,9 @@ class AdminTournamentController extends Controller
         $venueSupported = Tournament::supportsVenue();
         $prizePoolSupported = Tournament::supportsPrizePool();
         $formatsSupported = Tournament::supportsFormats();
+        $eligibilitySupported = Tournament::supportsEligibility();
 
-        return view('admin.tournaments.edit', compact('tournament', 'venueSupported', 'prizePoolSupported', 'formatsSupported'));
+        return view('admin.tournaments.edit', compact('tournament', 'venueSupported', 'prizePoolSupported', 'formatsSupported', 'eligibilitySupported'));
     }
 
     /**
@@ -113,7 +142,7 @@ class AdminTournamentController extends Controller
     {
         $this->authorizeAdmin();
 
-        $validated = $request->validate($this->tournamentRules());
+        $validated = $request->validate($this->tournamentRules($tournament), [], self::FIELD_NAMES);
 
         $attributes = $this->tournamentAttributes($validated);
 
@@ -136,6 +165,8 @@ class AdminTournamentController extends Controller
             $attributes['finals_format'] = $validated['finals_format'];
         }
 
+        $attributes += $this->eligibilityAttributes($request, $validated);
+
         $tournament->update($attributes);
 
         return redirect()
@@ -148,7 +179,7 @@ class AdminTournamentController extends Controller
      *
      * @return array<string, array<int, mixed>>
      */
-    private function tournamentRules(): array
+    private function tournamentRules(?Tournament $tournament = null): array
     {
         // Required once the format columns exist; before their migration runs
         // the fields are not shown, so they are not validated either.
@@ -159,7 +190,38 @@ class AdminTournamentController extends Controller
             ]
             : [];
 
-        return $formatRules + [
+        // Age category and rules (S4.1, S4.4). A category is optional so
+        // existing tournaments stay unrestricted; once chosen, its age range
+        // is required and must be ordered.
+        $eligibilityRules = Tournament::supportsEligibility()
+            ? [
+                // Category and age range go together: either all set or none.
+                // "Other" is no longer offered; a record that already has a
+                // legacy category may keep it unchanged when edited.
+                'age_category' => ['nullable', 'required_with:min_age,max_age', Rule::in(array_merge(
+                    array_keys(Tournament::AGE_CATEGORIES),
+                    $tournament && array_key_exists((string) $tournament->age_category, Tournament::LEGACY_AGE_CATEGORIES)
+                        ? [$tournament->age_category]
+                        : []
+                ))],
+                'min_age' => ['nullable', 'required_with:age_category', 'integer', 'min:1', 'max:99'],
+                'max_age' => ['nullable', 'required_with:age_category', 'integer', 'min:1', 'max:99', 'gte:min_age'],
+                'rules' => ['nullable', 'string', 'max:10000'],
+            ]
+            : [];
+
+        // S4.9: groups and qualifiers, required for the combination format.
+        if (\App\Models\Bracket::supported() && Tournament::supportsFormats()) {
+            $eligibilityRules['group_count'] = ['nullable', 'required_if:tournament_format,combination', 'integer', 'min:2', 'max:16'];
+            $eligibilityRules['qualifiers_per_group'] = ['nullable', 'required_if:tournament_format,combination', 'integer', 'min:1', 'max:8'];
+        }
+
+        // S4.3: blank means free (₱0).
+        if (Tournament::supportsEntryFee()) {
+            $eligibilityRules['entry_fee'] = ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:99999999.99'];
+        }
+
+        return $formatRules + $eligibilityRules + [
             'name' => ['required', 'string', 'max:255'],
             'type' => [
                 'required',
@@ -169,7 +231,12 @@ class AdminTournamentController extends Controller
                     'inter_town',
                 ]),
             ],
-            'venue' => ['nullable', 'string', 'max:255'],
+            // S4.11: an Alangalang barangay, or the tournament's existing
+            // (legacy free-text) venue left unchanged.
+            // (Before the venue column exists the value is ignored, as before.)
+            'venue' => Tournament::supportsVenue()
+                ? ['nullable', 'string', 'max:255', Rule::in(Barangays::allowedVenues($tournament?->venue))]
+                : ['nullable', 'string', 'max:255'],
             // Pesos; fits the decimal(12, 2) column without rounding.
             'prize_pool' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'description' => ['nullable', 'string'],
@@ -180,6 +247,42 @@ class AdminTournamentController extends Controller
                 'after_or_equal:start_date',
             ],
         ];
+    }
+
+    /**
+     * Age category/range and rules from validated input. Like the venue, a
+     * field the form did not send is left untouched; a blank one clears it.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array<string, mixed>
+     */
+    private function eligibilityAttributes(Request $request, array $validated): array
+    {
+        if (!Tournament::supportsEligibility()) {
+            return [];
+        }
+
+        $attributes = [];
+
+        foreach (['age_category', 'min_age', 'max_age', 'rules'] as $field) {
+            if ($request->exists($field)) {
+                $attributes[$field] = $validated[$field] ?? null;
+            }
+        }
+
+        if (\App\Models\Bracket::supported() && Tournament::supportsFormats()) {
+            foreach (['group_count', 'qualifiers_per_group'] as $field) {
+                if ($request->exists($field)) {
+                    $attributes[$field] = $validated[$field] ?? null;
+                }
+            }
+        }
+
+        if (Tournament::supportsEntryFee() && $request->exists('entry_fee')) {
+            $attributes['entry_fee'] = $validated['entry_fee'] ?? 0;
+        }
+
+        return $attributes;
     }
 
     /**

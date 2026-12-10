@@ -616,11 +616,12 @@
 
                 <div class="brand-eyebrow">Your community. Your court.</div>
 
-                <h2>Join your community on the court.</h2>
+                <h2>Represent your community on the court.</h2>
 
                 <p>
-                    Create your account and get connected with your barangay
-                    basketball tournament. Be part of the game, on and off the court.
+                    Create your account and join Alangalang Leyte Basketball
+                    Tournaments, open to teams from Alangalang and beyond. Be part
+                    of the game, on and off the court.
                 </p>
 
                 <div class="features">
@@ -649,7 +650,7 @@
 
             <div class="brand-footer">
                 <i class="fa-solid fa-basketball"></i>
-                &nbsp; BRGYHOOPS COMMUNITY BASKETBALL
+                &nbsp; ALANGALANG LEYTE BASKETBALL TOURNAMENTS
             </div>
         </section>
 
@@ -816,6 +817,30 @@
                         <div class="error-message">{{ $message }}</div>
                     @enderror
                 </div>
+
+                @if (\App\Models\User::supportsBirthdate())
+                <!-- Birthdate (players: used for tournament age eligibility) -->
+                <div class="form-group full-width">
+                    <label for="birthdate">Birthdate <small>(required for players)</small></label>
+
+                    <div class="input-wrapper">
+                        <i class="input-icon fa-regular fa-calendar" aria-hidden="true"></i>
+
+                        <input
+                            type="date"
+                            id="birthdate"
+                            name="birthdate"
+                            value="{{ old('birthdate') }}"
+                            max="{{ now()->subDay()->format('Y-m-d') }}"
+                            autocomplete="bday"
+                        >
+                    </div>
+
+                    @error('birthdate')
+                        <div class="error-message">{{ $message }}</div>
+                    @enderror
+                </div>
+                @endif
 
                 <p class="form-note">
                     <i class="fa-solid fa-circle-info" aria-hidden="true"></i>

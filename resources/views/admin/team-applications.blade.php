@@ -136,7 +136,14 @@
                                 @endif
                             </div>
 
+                            @if ($playerReview)
+                                @include('admin._submitted-players', ['team' => $team])
+                            @endif
+
+                            @include('admin._payment-review', ['team' => $team])
+
                             <div style="margin-top: 16px;">
+                                @unless ($playerReview)
                                 <div class="detail-label">
                                     Roster ({{ $team->roster->count() }} / {{ \App\Support\RosterRules::maxPlayers() }} players, min {{ \App\Support\RosterRules::minPlayers() }})
                                 </div>
@@ -153,6 +160,7 @@
                                         @endforeach
                                     </ul>
                                 @endif
+                                @endunless
 
                                 @if ($status === 'pending' && ($rosterProblems = \App\Support\RosterRules::approvalProblems($team)))
                                     <div class="note" style="border-left-color: var(--amber);">

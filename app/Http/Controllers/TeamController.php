@@ -306,7 +306,29 @@ class TeamController extends Controller
             abort(403);
         }
 
-        $team->delete();
+        // Re-check under a row lock so a concurrent submission, payment or
+        // scheduled game cannot slip in between the check and the delete.
+        $problems = DB::transaction(function () use ($team) {
+            $locked = Team::whereKey($team->id)->lockForUpdate()->first();
+
+            if (!$locked) {
+                return ['This team no longer exists.'];
+            }
+
+            if ($problems = RosterRules::deletionProblems($locked)) {
+                return $problems;
+            }
+
+            $locked->delete();
+
+            return [];
+        });
+
+        if ($problems !== []) {
+            return redirect()
+                ->route('teams.index')
+                ->with('error', implode(' ', $problems));
+        }
 
         return redirect()
             ->route('teams.index')

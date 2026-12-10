@@ -149,7 +149,8 @@ class TournamentCreationWithoutAssignmentTest extends TestCase
         $this->actingAs($this->admin)->post(route('admin.tournaments.store'), $this->payload());
         $tournament = Tournament::where('name', 'Open Season Cup')->firstOrFail();
 
-        // Apply: pending, no access.
+        // Apply (with the manager's own team, S4.5): pending, no access.
+        $this->giveTeam($this->manager, $tournament);
         $this->actingAs($this->manager)
             ->post(route('manager.open-tournaments.apply', $tournament))
             ->assertSessionHas('success');
@@ -180,6 +181,7 @@ class TournamentCreationWithoutAssignmentTest extends TestCase
 
         // A rejected manager gets nothing.
         $rejected = User::factory()->create(['role' => 'team_manager']);
+        $this->giveTeam($rejected, $tournament);
         $this->actingAs($rejected)->post(route('manager.open-tournaments.apply', $tournament));
         $this->actingAs($this->admin)
             ->patch(route('admin.tournament-applications.reject', TournamentApplication::where('user_id', $rejected->id)->sole()))

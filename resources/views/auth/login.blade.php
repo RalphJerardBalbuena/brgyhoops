@@ -651,7 +651,7 @@
                 <div class="court-top">
                     <div class="court-badge">
                         <span></span>
-                        Barangay basketball
+                        Alangalang Leyte Basketball Tournaments
                     </div>
 
                     <div class="hero-logo">
@@ -665,7 +665,7 @@
 
                     <p class="hero-description">
                         Sign in to manage your account and stay connected
-                        with your barangay basketball tournament.
+                        with your teams, games, and tournaments.
                     </p>
 
                     <div class="feature-list">
@@ -687,7 +687,7 @@
                             <span class="feature-icon">
                                 <i class="fa-solid fa-trophy" aria-hidden="true"></i>
                             </span>
-                            <span>Follow your community's tournament journey</span>
+                            <span>Follow your team's tournament journey</span>
                         </div>
                     </div>
                 </div>

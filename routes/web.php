@@ -12,6 +12,11 @@ use App\Http\Controllers\AdminTeamApplicationController;
 use App\Http\Controllers\ManagerOpenTournamentController;
 use App\Http\Controllers\ManagerTournamentApplicationController;
 use App\Http\Controllers\AdminTournamentApplicationController;
+use App\Http\Controllers\PlayerProfileController;
+use App\Http\Controllers\PaymentProofController;
+use App\Http\Controllers\BracketController;
+use App\Http\Controllers\AdminAnnouncementController;
+use App\Http\Controllers\AnnouncementController;
 
 Route::get('/', function () {
     return view('welcome');
@@ -26,7 +31,9 @@ Route::get('/register', function () {
 })->name('register');
 
 Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+// Per-account limit is in AuthController::login; this route limit also caps
+// one IP spraying many accounts.
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:20,1');
 
 Route::post('/logout', [AuthController::class, 'logout'])
     ->middleware('auth')
@@ -58,6 +65,19 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::put('/admin/tournaments/{tournament}', [AdminTournamentController::class, 'update'])
         ->name('admin.tournaments.update');
 
+    // Announcements (in-app; drafts visible to admins only)
+    Route::resource('/admin/announcements', AdminAnnouncementController::class)
+        ->except('show')
+        ->parameters(['announcements' => 'announcement'])
+        ->names('admin.announcements');
+
+    // S4.9 brackets (generated and saved server-side)
+    Route::get('/admin/tournaments/{tournament}/bracket', [BracketController::class, 'admin'])
+        ->name('admin.tournaments.bracket');
+
+    Route::post('/admin/tournaments/{tournament}/bracket', [BracketController::class, 'generate'])
+        ->name('admin.tournaments.bracket.generate');
+
     // Team applications
     Route::get('/admin/team-applications', [AdminTeamApplicationController::class, 'index'])
         ->name('admin.team-applications.index');
@@ -67,6 +87,21 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
 
     Route::patch('/admin/team-applications/{team}/reject', [AdminTeamApplicationController::class, 'reject'])
         ->name('admin.team-applications.reject');
+
+    // S4.7 individual player rejection and S4.8 replacement deadline
+    Route::patch('/admin/team-applications/{team}/players/{playerId}/reject', [AdminTeamApplicationController::class, 'rejectPlayer'])
+        ->whereNumber('playerId')
+        ->name('admin.team-applications.players.reject');
+
+    Route::patch('/admin/team-applications/{team}/replacement-deadline', [AdminTeamApplicationController::class, 'setReplacementDeadline'])
+        ->name('admin.team-applications.replacement-deadline');
+
+    // S4.3 entry fee payment verification
+    Route::patch('/admin/payments/{payment}/approve', [PaymentProofController::class, 'approve'])
+        ->name('admin.payments.approve');
+
+    Route::patch('/admin/payments/{payment}/reject', [PaymentProofController::class, 'reject'])
+        ->name('admin.payments.reject');
 
     // Manager tournament applications (separate from team roster applications)
     Route::get('/admin/tournament-applications', [AdminTournamentApplicationController::class, 'index'])
@@ -91,6 +126,10 @@ Route::middleware(['auth', 'role:team_manager,admin'])->group(function () {
 
     Route::post('/tournaments/{tournament}/select', [TournamentController::class, 'select'])
         ->name('tournaments.select');
+
+    // S4.3: private payment proof, viewable only by admins and the team's manager.
+    Route::get('/payments/{payment}/proof', [PaymentProofController::class, 'show'])
+        ->name('payments.proof');
 
     // Schedule & standings (read-only for managers)
     Route::get('/games', [GameController::class, 'index'])
@@ -143,6 +182,17 @@ Route::middleware(['auth', 'role:team_manager'])->group(function () {
 
     Route::get('/manager/open-tournaments/{tournament}', [ManagerOpenTournamentController::class, 'show'])
         ->name('manager.open-tournaments.show');
+
+    // S4.3: the team's manager uploads (or replaces a rejected) payment proof.
+    Route::post('/manager/teams/{team}/payment', [PaymentProofController::class, 'store'])
+        ->name('manager.teams.payment.store');
+
+    // S4.5: a manager creates their own team in an open tournament before applying.
+    Route::post('/manager/open-tournaments/{tournament}/team', [ManagerOpenTournamentController::class, 'storeTeam'])
+        ->name('manager.open-tournaments.team.store');
+
+    Route::delete('/manager/open-tournaments/{tournament}/team/{team}', [ManagerOpenTournamentController::class, 'destroyTeam'])
+        ->name('manager.open-tournaments.team.destroy');
 
     // Applying creates a pending application; access follows only from admin approval.
     Route::post('/manager/open-tournaments/{tournament}/apply', [ManagerTournamentApplicationController::class, 'store'])
@@ -199,6 +249,12 @@ Route::middleware(['auth', 'role:player'])->group(function () {
     Route::post('/player/tournament', [PlayerTeamController::class, 'selectTournament'])
         ->name('player.tournaments.select');
 
+    Route::get('/player/profile', [PlayerProfileController::class, 'edit'])
+        ->name('player.profile.edit');
+
+    Route::put('/player/profile', [PlayerProfileController::class, 'update'])
+        ->name('player.profile.update');
+
     Route::get('/player/schedule', [PlayerTeamController::class, 'schedule'])
         ->name('player.schedule');
 });
@@ -214,6 +270,13 @@ Route::get('/tournament', [TournamentController::class, 'publicDashboard'])
 
 Route::get('/tournament/{tournament}', [TournamentController::class, 'publicTournamentDashboard'])
     ->name('public.tournament');
+
+Route::get('/tournament/{tournament}/bracket', [BracketController::class, 'show'])
+    ->name('public.bracket');
+
+// Published announcements only.
+Route::get('/announcements', [AnnouncementController::class, 'index'])
+    ->name('public.announcements');
 
 /*
 |--------------------------------------------------------------------------

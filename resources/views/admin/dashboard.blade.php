@@ -199,16 +199,29 @@
                         <i class="fa-solid fa-arrow-right action-arrow" aria-hidden="true"></i>
                     </a>
 
-                    <div class="card action-card is-disabled" aria-label="Announcements, not yet configured">
-                        <div class="card-icon">
-                            <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+                    @if (\App\Models\Announcement::supported())
+                        <a href="{{ route('admin.announcements.index') }}" class="card card-hover action-card">
+                            <div class="card-icon">
+                                <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+                            </div>
+                            <div>
+                                <h3>Announcements</h3>
+                                <p>Create, publish and manage announcements.</p>
+                            </div>
+                            <i class="fa-solid fa-arrow-right action-arrow" aria-hidden="true"></i>
+                        </a>
+                    @else
+                        <div class="card action-card is-disabled" aria-label="Announcements, not yet configured">
+                            <div class="card-icon">
+                                <i class="fa-solid fa-bullhorn" aria-hidden="true"></i>
+                            </div>
+                            <div>
+                                <h3>Announcements</h3>
+                                <p>Announcement management is not yet configured.</p>
+                            </div>
+                            <i class="fa-solid fa-lock action-arrow" aria-hidden="true"></i>
                         </div>
-                        <div>
-                            <h3>Announcements</h3>
-                            <p>Announcement management is not yet configured.</p>
-                        </div>
-                        <i class="fa-solid fa-lock action-arrow" aria-hidden="true"></i>
-                    </div>
+                    @endif
                 </div>
             </section>
 

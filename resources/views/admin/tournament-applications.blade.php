@@ -67,9 +67,17 @@
                             $tournament = $application->tournament;
                             $isPending = $application->status === 'pending';
                             $canApprove = $isPending && \App\Support\TournamentApplications::approvalProblems($application) === [];
+
+                            // Reapplication history for this manager and tournament.
+                            $history = $attempts->get($application->tournament_id . ':' . $application->user_id, collect());
+                            $isLatest = in_array($application->id, $latestIds, true);
+                            $earlier = $history->filter(fn ($attempt) => $attempt->id < $application->id);
+                            $lastRejected = $earlier->where('status', 'rejected')->last();
                         @endphp
 
-                        <article class="card">
+                        <article class="card {{ $isLatest ? '' : 'application-history' }}"
+                                 data-application="{{ $application->id }}"
+                                 @unless ($isLatest) data-application-history style="opacity: .72;" @endunless>
                             <div class="card-top" style="align-items: flex-start;">
                                 <div>
                                     <h3 class="card-title">{{ $application->manager?->name ?? 'Unknown manager' }}</h3>
@@ -80,6 +88,22 @@
                                     {{ $application->statusLabel() }}
                                 </span>
                             </div>
+
+                            @unless ($isLatest)
+                                <div class="note" data-superseded>
+                                    <i class="fa-solid fa-clock-rotate-left" aria-hidden="true"></i>
+                                    <strong>Earlier application (history).</strong>
+                                    This manager has applied again to this tournament; see their newer application.
+                                </div>
+                            @elseif ($earlier->isNotEmpty())
+                                <div class="note" style="border-left-color: var(--blue);" data-reapplication>
+                                    <i class="fa-solid fa-rotate-right" aria-hidden="true"></i>
+                                    <strong>Reapplication</strong>: follows {{ $earlier->count() }} earlier {{ \Illuminate\Support\Str::plural('application', $earlier->count()) }} ({{ $earlier->where('status', 'rejected')->count() }} rejected).
+                                    @if ($lastRejected?->admin_review_note)
+                                        Last rejection reason: {{ $lastRejected->admin_review_note }}
+                                    @endif
+                                </div>
+                            @endunless
 
                             <div class="details">
                                 <div>
@@ -115,6 +139,31 @@
                                 <div class="note">
                                     Review note: {{ $application->admin_review_note }}
                                 </div>
+                            @endif
+
+                            @php
+                                $applicantTeams = $teams->get($application->tournament_id . ':' . $application->user_id, collect());
+                            @endphp
+
+                            {{-- Team, payment and players are reviewed on the active application only. --}}
+                            @if ($isLatest)
+                            @forelse ($applicantTeams as $team)
+                                <div style="margin-top: 12px;" data-applicant-team="{{ $team->id }}">
+                                    <div class="detail-label">Team</div>
+                                    <div class="detail-value">{{ $team->name }} ({{ ucfirst($team->application_status ?? 'draft') }})</div>
+
+                                    {{-- Inspect the entry fee proof before deciding. --}}
+                                    @include('admin._payment-review', ['team' => $team])
+
+                                    @if ($playerReview)
+                                        @include('admin._submitted-players', ['team' => $team])
+                                    @endif
+                                </div>
+                            @empty
+                                <div class="note" style="border-left-color: var(--amber);">
+                                    This manager has no team in this tournament yet.
+                                </div>
+                            @endforelse
                             @endif
 
                             @if ($isPending)

@@ -129,7 +129,7 @@ class AdminTournamentEditTest extends TestCase
         $this->update($this->payload([
             'name' => 'Renamed Cup',
             'type' => 'inter_town',
-            'venue' => 'New Arena, Pasig',
+            'venue' => 'SAN ISIDRO',
             'description' => 'New description',
             'start_date' => '2026-12-01',
             'end_date' => '2026-12-20',
@@ -141,7 +141,7 @@ class AdminTournamentEditTest extends TestCase
 
         $this->assertSame('Renamed Cup', $tournament->name);
         $this->assertSame('inter_town', $tournament->type);
-        $this->assertSame('New Arena, Pasig', $tournament->venue);
+        $this->assertSame('SAN ISIDRO', $tournament->venue);
         $this->assertSame('New description', $tournament->description);
         $this->assertSame('2026-12-01', $tournament->start_date->format('Y-m-d'));
         $this->assertSame('2026-12-20', $tournament->end_date->format('Y-m-d'));
@@ -197,13 +197,13 @@ class AdminTournamentEditTest extends TestCase
 
     public function test_venue_can_be_changed_and_is_shown_publicly(): void
     {
-        $this->update($this->payload(['venue' => 'Marikina Sports Center']))->assertRedirect();
+        $this->update($this->payload(['venue' => 'STO. NIÑO']))->assertRedirect();
 
-        $this->assertSame('Marikina Sports Center', $this->tournament->fresh()->venue);
+        $this->assertSame('STO. NIÑO', $this->tournament->fresh()->venue);
 
         $this->get(route('public.tournament', $this->tournament))
             ->assertOk()
-            ->assertSee('Marikina Sports Center');
+            ->assertSee('STO. NIÑO, Alangalang, Leyte');
     }
 
     public function test_editing_unrelated_fields_preserves_the_venue(): void
@@ -265,9 +265,12 @@ class AdminTournamentEditTest extends TestCase
         $this->assertSame('ongoing', $tournament->status);
     }
 
-    public function test_venue_of_exactly_255_characters_is_accepted(): void
+    public function test_legacy_venue_of_exactly_255_characters_is_preserved_on_edit(): void
     {
+        // S4.11: new venues come from the barangay list, but a long venue
+        // saved before it is kept when the edit form submits it unchanged.
         $venue = str_repeat('v', 255);
+        $this->tournament->forceFill(['venue' => $venue])->save();
 
         $this->update($this->payload(['venue' => $venue]))->assertSessionHasNoErrors();
 

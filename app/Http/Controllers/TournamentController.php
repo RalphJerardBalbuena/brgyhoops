@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Announcement;
 use App\Models\Tournament;
+use App\Support\Standings;
 use Illuminate\Http\Request;
 
 class TournamentController extends Controller
@@ -75,7 +77,10 @@ class TournamentController extends Controller
             ->orderBy('name')
             ->get();
 
-        return view('manager.dashboard', compact('activeTournament', 'teams'));
+        // General announcements plus those for the active tournament.
+        $announcements = self::publishedAnnouncements($activeTournament->id);
+
+        return view('manager.dashboard', compact('activeTournament', 'teams', 'announcements'));
     }
 
     /**
@@ -118,6 +123,9 @@ class TournamentController extends Controller
                 'tournament' => null,
                 'teams' => collect(),
                 'games' => collect(),
+                'results' => collect(),
+                'standings' => [],
+                'announcements' => self::publishedAnnouncements(null),
             ]);
         }
 
@@ -140,10 +148,49 @@ class TournamentController extends Controller
             ->orderBy('scheduled_at')
             ->get();
 
+        // S4.10: published results and standings. Only approved teams are
+        // public; draft/pending/rejected entries stay private.
+        $results = $tournament->games()
+            ->with(['homeTeam', 'awayTeam'])
+            ->where('status', 'completed')
+            ->whereNotNull('home_score')
+            ->whereNotNull('away_score')
+            ->orderByDesc('scheduled_at')
+            ->get();
+
+        $standings = array_values(array_filter(
+            Standings::forTournament($tournament),
+            fn (array $row) => $row['team']->application_status === 'approved'
+        ));
+
+        $announcements = self::publishedAnnouncements($tournament->id);
+
         return view('public.dashboard', compact(
             'tournament',
             'teams',
-            'games'
+            'games',
+            'results',
+            'standings',
+            'announcements'
         ));
+    }
+
+    /**
+     * Latest published announcements: general ones plus those for the given
+     * tournament(s). Never drafts. Empty before the announcements migration.
+     *
+     * @param  int|array<int, int>|null  $tournamentIds
+     */
+    public static function publishedAnnouncements(int|array|null $tournamentIds, int $limit = 3)
+    {
+        if (!Announcement::supported()) {
+            return collect();
+        }
+
+        return Announcement::published()
+            ->relevantTo($tournamentIds)
+            ->with('tournament:id,name')
+            ->limit($limit)
+            ->get();
     }
 }

@@ -77,7 +77,7 @@
                         @if (filled($tournament->venue))
                             <div>
                                 <div class="detail-label">Venue</div>
-                                <div class="detail-value">{{ $tournament->venue }}</div>
+                                <div class="detail-value">{{ \App\Support\Barangays::display($tournament->venue) }}</div>
                             </div>
                         @endif
                     </div>
@@ -88,11 +88,75 @@
                 </div>
             </section>
 
+            <section class="page-section">
+                <x-tournament-published-details :tournament="$tournament" />
+            </section>
+
             @if (filled($tournament->venue))
                 <section class="page-section">
-                    <x-venue-map :venue="$tournament->venue" />
+                    <x-venue-map :venue="\App\Support\Barangays::mapQuery($tournament->venue)" />
                 </section>
             @endif
+
+            @unless ($isAssigned)
+                <section class="page-section" data-own-team>
+                    <div class="card">
+                        <h2 class="card-title">
+                            <i class="fa-solid fa-people-group" aria-hidden="true"></i>
+                            Your team
+                        </h2>
+
+                        @if ($team)
+                            <p class="card-text">
+                                <strong>{{ $team->name }}</strong>
+                                @if ($team->short_name) ({{ $team->short_name }}) @endif
+                                — {{ $team->approved_players_count }} / {{ \App\Support\RosterRules::maxPlayers() }} players on the roster
+                                (minimum {{ \App\Support\RosterRules::minPlayers() }}).
+                            </p>
+                            <p class="card-text">Players can request to join your team once you have applied. You will enter this team when you apply.</p>
+
+                            @if (\App\Support\TournamentApplications::teamDeletionProblems(auth()->user(), $team) === [])
+                                <form method="POST" action="{{ route('manager.open-tournaments.team.destroy', [$tournament, $team]) }}" class="inline-form"
+                                      data-confirm="Delete {{ $team->name }}? This cannot be undone."
+                                      data-confirm-title="Delete team?"
+                                      data-confirm-action="Delete team"
+                                      data-confirm-variant="danger">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button type="submit" class="button button-light button-sm" data-loading-text="Deleting…">
+                                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                        Delete team
+                                    </button>
+                                </form>
+                            @endif
+
+                            @include('teams._payment', ['team' => $team])
+                        @else
+                            <p class="card-text">You need your own team in this tournament before you can apply.</p>
+
+                            <form method="POST" action="{{ route('manager.open-tournaments.team.store', $tournament) }}" class="form-grid">
+                                @csrf
+                                <div class="field @error('name') has-error @enderror">
+                                    <label for="team_name">Team name *</label>
+                                    <input id="team_name" name="name" type="text" maxlength="255" required value="{{ old('name') }}">
+                                    @error('name') <div class="field-error">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="field @error('short_name') has-error @enderror">
+                                    <label for="team_short_name">Short name <span class="optional">(optional)</span></label>
+                                    <input id="team_short_name" name="short_name" type="text" maxlength="20" value="{{ old('short_name') }}">
+                                    @error('short_name') <div class="field-error">{{ $message }}</div> @enderror
+                                </div>
+                                <div class="form-actions field-full">
+                                    <button type="submit" class="button button-primary" data-loading-text="Creating team…">
+                                        <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                                        Create team
+                                    </button>
+                                </div>
+                            </form>
+                        @endif
+                    </div>
+                </section>
+            @endunless
 
             <section class="page-section">
                 <div class="card card-ring">
@@ -124,11 +188,30 @@
 
                         <p class="card-text">
                             An administrator rejected your application to take part in this tournament.
+                            You can fix the issue (for example, upload a missing or corrected proof of payment above)
+                            and apply again. A new application is reviewed from the start.
                         </p>
 
                         @if ($application->admin_review_note)
                             <div class="note">
                                 Reason: {{ $application->admin_review_note }}
+                            </div>
+                        @endif
+
+                        @if ($reapplyProblems === [])
+                            <div class="card-footer" data-reapply>
+                                <form method="POST" action="{{ route('manager.open-tournaments.apply', $tournament) }}" class="inline-form">
+                                    @csrf
+                                    <button type="submit" class="button button-primary" data-loading-text="Submitting…">
+                                        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                                        Apply again
+                                    </button>
+                                </form>
+                            </div>
+                        @else
+                            <div class="note" style="border-left-color: var(--amber);">
+                                <strong>You cannot apply again yet.</strong>
+                                {{ implode(' ', $reapplyProblems) }}
                             </div>
                         @endif
                     @elseif ($application?->status === 'conflict')

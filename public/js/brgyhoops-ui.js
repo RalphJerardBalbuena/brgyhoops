@@ -426,6 +426,253 @@
     });
 
     /* ---------------------------------------------------------
+       Form validation for forms marked [data-validate]
+       ---------------------------------------------------------
+       Mirrors the server rules so admins see every problem before
+       submitting; the server still validates everything.
+         required                     must not be blank
+         data-required-if="f=value"   required when field f equals value
+         data-required-with="f1,f2"   required when any listed field is filled
+         data-gte="f"                 number >= field f (when both filled)
+         data-after-or-equal="f"      date on or after field f
+       Plus the browser's own checks (type, min/max, maxlength).
+       On failure: every invalid field is highlighted with a message, a
+       toast lists them, and the first is scrolled into view and focused.
+       Server-side errors (.field.has-error) are scrolled to on page load.
+       --------------------------------------------------------- */
+    function fieldControls(form) {
+        return Array.prototype.filter.call(form.querySelectorAll('input, select, textarea'), function (el) {
+            return el.name && !el.disabled && el.type !== 'hidden' && el.type !== 'submit' && el.type !== 'button';
+        });
+    }
+
+    function namedValue(form, name) {
+        var el = form.elements.namedItem(name);
+        return el && typeof el.value === 'string' ? el.value.trim() : '';
+    }
+
+    function fieldLabel(el) {
+        var label = el.id ? document.querySelector('label[for="' + el.id + '"]') : null;
+        var text = label ? label.textContent : el.name;
+
+        return text.replace(/\*/g, '').replace(/\((optional|[^)]*format)\)/gi, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function fieldProblem(form, el) {
+        var value = (el.value || '').trim();
+        var label = fieldLabel(el);
+        var requiredIf = el.getAttribute('data-required-if');
+        var requiredWith = el.getAttribute('data-required-with');
+        var required = el.required;
+
+        if (!required && requiredIf) {
+            var parts = requiredIf.split('=');
+            required = namedValue(form, parts[0]) === parts.slice(1).join('=');
+        }
+
+        if (!required && requiredWith) {
+            required = requiredWith.split(',').some(function (name) { return namedValue(form, name.trim()) !== ''; });
+        }
+
+        if (value === '') {
+            if (!required) {
+                return null;
+            }
+
+            return el.tagName === 'SELECT' ? 'Please select a ' + label.toLowerCase() + '.' : 'Please enter the ' + label.toLowerCase() + '.';
+        }
+
+        // Browser checks for filled fields (type, min/max, step, length).
+        var wasRequired = el.required;
+        el.required = false;
+        var nativeValid = el.checkValidity();
+        var nativeMessage = el.validationMessage;
+        el.required = wasRequired;
+
+        if (!nativeValid) {
+            return nativeMessage || 'Please check the ' + label.toLowerCase() + '.';
+        }
+
+        var gte = el.getAttribute('data-gte');
+        if (gte && namedValue(form, gte) !== '' && Number(value) < Number(namedValue(form, gte))) {
+            return 'The ' + label.toLowerCase() + ' must be at least the ' + fieldLabel(form.elements.namedItem(gte)).toLowerCase() + '.';
+        }
+
+        var after = el.getAttribute('data-after-or-equal');
+        if (after && namedValue(form, after) !== '' && value < namedValue(form, after)) {
+            return 'The ' + label.toLowerCase() + ' cannot be earlier than the ' + fieldLabel(form.elements.namedItem(after)).toLowerCase() + '.';
+        }
+
+        return null;
+    }
+
+    function showFieldError(el, message) {
+        var wrapper = el.closest('.field') || el.parentElement;
+        var error = wrapper.querySelector('.field-error');
+
+        if (!error) {
+            error = document.createElement('div');
+            error.className = 'field-error';
+            wrapper.appendChild(error);
+        }
+
+        if (!error.id) {
+            error.id = (el.id || el.name) + '-error';
+        }
+
+        error.textContent = message;
+        wrapper.classList.add('has-error');
+        el.setAttribute('aria-invalid', 'true');
+        el.setAttribute('aria-describedby', error.id);
+    }
+
+    function clearFieldError(el) {
+        var wrapper = el.closest('.field') || el.parentElement;
+        var error = wrapper.querySelector('.field-error');
+
+        wrapper.classList.remove('has-error');
+        el.removeAttribute('aria-invalid');
+
+        if (error) {
+            error.parentNode.removeChild(error);
+        }
+    }
+
+    function revealField(el) {
+        var target = el.closest('.field') || el;
+
+        target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
+        window.setTimeout(function () {
+            try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+        }, reduceMotion ? 0 : 350);
+    }
+
+    function validateForm(form) {
+        var invalid = [];
+
+        fieldControls(form).forEach(function (el) {
+            var problem = fieldProblem(form, el);
+
+            if (problem) {
+                showFieldError(el, problem);
+                invalid.push(el);
+            } else if (el.getAttribute('aria-invalid') === 'true' || (el.closest('.field') || el.parentElement).classList.contains('has-error')) {
+                clearFieldError(el);
+            }
+        });
+
+        return invalid;
+    }
+
+    function initValidation() {
+        Array.prototype.forEach.call(document.querySelectorAll('form[data-validate]'), function (form) {
+            // Our messages replace the browser's bubbles (the server still validates).
+            form.noValidate = true;
+
+            // Re-check a field as the admin fixes it, and any fields that depend on it.
+            var recheck = function (event) {
+                var el = event.target;
+
+                if (!el.name || !form.contains(el)) {
+                    return;
+                }
+
+                fieldControls(form).forEach(function (control) {
+                    var wrapper = control.closest('.field') || control.parentElement;
+                    var dependsOn = [control.getAttribute('data-required-if'), control.getAttribute('data-required-with'), control.getAttribute('data-gte'), control.getAttribute('data-after-or-equal')]
+                        .join(',').split(/[,=]/).map(function (s) { return s.trim(); });
+
+                    if ((control === el || dependsOn.indexOf(el.name) !== -1) && wrapper.classList.contains('has-error')) {
+                        var problem = fieldProblem(form, control);
+
+                        if (problem) {
+                            showFieldError(control, problem);
+                        } else {
+                            clearFieldError(control);
+                        }
+                    }
+                });
+            };
+
+            form.addEventListener('input', recheck);
+            form.addEventListener('change', recheck);
+        });
+
+        // Server-side errors: bring the first one into view.
+        var firstServerError = document.querySelector('form[data-validate] .field.has-error');
+
+        if (firstServerError) {
+            var control = firstServerError.querySelector('input, select, textarea');
+
+            if (control) {
+                control.setAttribute('aria-invalid', 'true');
+                revealField(control);
+            }
+        }
+    }
+
+    // Capture phase: runs before the confirm/loading handler below.
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+
+        if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-validate')) {
+            return;
+        }
+
+        var invalid = validateForm(form);
+
+        if (invalid.length === 0) {
+            return;
+        }
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        var names = invalid.map(fieldLabel);
+        var intro = form.getAttribute('data-validate-message') || 'Please complete all required fields before submitting.';
+
+        showToast('error', intro + ' Check: ' + names.join(', ') + '.');
+        revealField(invalid[0]);
+    }, true);
+
+    /* ---------------------------------------------------------
+       Simple image viewer: [data-dialog-open="id"] opens <dialog id>
+       (e.g. enlarging a payment proof). Without <dialog> support the
+       opener stays a normal link, so the image opens in a new tab.
+       --------------------------------------------------------- */
+    document.addEventListener('click', function (event) {
+        var opener = event.target.closest('[data-dialog-open]');
+
+        if (opener) {
+            var dialog = document.getElementById(opener.getAttribute('data-dialog-open'));
+
+            if (dialog && typeof dialog.showModal === 'function') {
+                event.preventDefault();
+                dialog.showModal();
+            }
+
+            return;
+        }
+
+        var closer = event.target.closest('[data-dialog-close]');
+
+        if (closer) {
+            var open = closer.closest('dialog');
+
+            if (open) {
+                open.close();
+            }
+
+            return;
+        }
+
+        // Clicking the dark backdrop closes an open viewer.
+        if (event.target instanceof HTMLDialogElement && event.target.classList.contains('payment-proof-dialog')) {
+            event.target.close();
+        }
+    });
+
+    /* ---------------------------------------------------------
        Public API + init
        --------------------------------------------------------- */
     window.BrgyHoops = window.BrgyHoops || {};
@@ -443,7 +690,9 @@
 
     if (document.readyState === 'loading') {
         document.addEventListener('DOMContentLoaded', initServerToasts);
+        document.addEventListener('DOMContentLoaded', initValidation);
     } else {
         initServerToasts();
+        initValidation();
     }
 })();

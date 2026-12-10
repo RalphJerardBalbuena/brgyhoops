@@ -75,7 +75,7 @@
 
                     <tr>
                         <td style="background:#0b0c10;padding:16px 28px;font-size:12px;line-height:1.6;color:#81848e;">
-                            BrgyHoops &middot; Inter-Barangay Basketball Tournament Management System.
+                            BrgyHoops &middot; Alangalang Leyte Basketball Tournaments.
                             You received this email because of activity on your BrgyHoops account.
                         </td>
                     </tr>

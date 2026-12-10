@@ -72,8 +72,15 @@ class TournamentParticipationRulesTest extends TestCase
 
     private function apply(?Tournament $tournament = null, ?User $as = null)
     {
-        return $this->actingAs($as ?? $this->manager)
-            ->post(route('manager.open-tournaments.apply', $tournament ?? $this->target));
+        $tournament ??= $this->target;
+        $as ??= $this->manager;
+
+        if ($as->role === 'team_manager') {
+            $this->giveTeam($as, $tournament);
+        }
+
+        return $this->actingAs($as)
+            ->post(route('manager.open-tournaments.apply', $tournament));
     }
 
     private function application(?Tournament $tournament = null, ?User $manager = null): TournamentApplication

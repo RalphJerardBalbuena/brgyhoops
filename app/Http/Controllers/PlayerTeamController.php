@@ -8,6 +8,7 @@ use App\Notifications\PlayerJoinRequestReviewed;
 use App\Notifications\PlayerJoinRequestSubmitted;
 use App\Support\PlayerTournaments;
 use App\Support\RosterRules;
+use App\Support\TournamentApplications;
 use App\Support\Standings;
 use App\Support\SafeNotifier;
 use Illuminate\Http\Request;
@@ -42,11 +43,25 @@ class PlayerTeamController extends Controller
             'players as approved_players_count' => fn ($query) => $query->where('player_team.status', 'approved'),
         ];
 
-        // Teams whose roster can still change (draft/rejected) accept requests.
+        // Teams whose roster can still change (draft/rejected) accept requests,
+        // as do submitted teams inside their replacement window (S4.8; the
+        // join itself rechecks every rule).
         $teams = $activeTournament && !$readOnly && !$myTeam
             ? $activeTournament->teams()
                 ->with('manager')
-                ->whereIn('application_status', RosterRules::EDITABLE_STATUSES)
+                ->where(fn ($query) => TournamentApplications::scopeOpenToPlayers($query))
+                ->where(function ($query) {
+                    $query->whereIn('application_status', RosterRules::EDITABLE_STATUSES);
+
+                    if (Team::supportsPlayerReview()) {
+                        $query->orWhere(fn ($open) => $open
+                            ->whereIn('application_status', RosterRules::PLAYER_REVIEW_STATUSES)
+                            ->where('replacement_deadline', '>=', now())
+                            ->whereExists(fn ($rejected) => $rejected->from('player_team')
+                                ->whereColumn('player_team.team_id', 'teams.id')
+                                ->where('player_team.status', RosterRules::ADMIN_REJECTED)));
+                    }
+                })
                 ->withCount($withRosterCount)
                 ->orderBy('name')
                 ->get()
@@ -135,8 +150,20 @@ class PlayerTeamController extends Controller
             ->where('teams.id', $team->id)
             ->first();
 
+        // An admin ruled this player out of this team (S4.7); the reason
+        // itself stays between the admin and the team's manager.
+        if ($existing && $existing->pivot->status === RosterRules::ADMIN_REJECTED) {
+            return back()->with('error', 'You are not eligible for this team. An administrator removed you from its roster, so you cannot request to join it again. You may join a different team.');
+        }
+
         if ($existing && $existing->pivot->status !== 'rejected') {
             return back()->with('error', 'You already have a request or membership with this team.');
+        }
+
+        // Teams whose manager has not applied (or was rejected) are not open
+        // to players, even by a direct request (finding #5).
+        if (!TournamentApplications::teamIsOpenToPlayers($team)) {
+            return back()->with('error', 'This team is not accepting players yet.');
         }
 
         if ($blocker = RosterRules::joinBlocker($team, $user)) {
@@ -208,14 +235,22 @@ class PlayerTeamController extends Controller
                 return ['error' => 'Pending player request not found.'];
             }
 
+            if (!TournamentApplications::teamIsOpenToPlayers($lockedTeam)) {
+                return ['error' => 'This team cannot take players until your tournament application is pending or approved.'];
+            }
+
             if ($blocker = RosterRules::joinBlocker($lockedTeam, $player)) {
                 return ['error' => $blocker];
             }
 
-            $lockedTeam->players()->updateExistingPivot($player->id, [
-                'status' => 'approved',
-                'updated_at' => now(),
-            ]);
+            $pivot = ['status' => 'approved', 'updated_at' => now()];
+
+            // Approved through the replacement window: uses one slot (S4.8).
+            if (!RosterRules::rosterIsEditable($lockedTeam)) {
+                $pivot['is_replacement'] = true;
+            }
+
+            $lockedTeam->players()->updateExistingPivot($player->id, $pivot);
 
             return ['player' => $player];
         });

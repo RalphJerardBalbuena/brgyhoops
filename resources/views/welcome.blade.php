@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>BrgyHoops | Inter-Barangay Basketball</title>
-    <meta name="description" content="BrgyHoops is your community basketball tournament management platform for teams, schedules, standings, and game results.">
+    <title>BrgyHoops | Alangalang Leyte Basketball Tournaments</title>
+    <meta name="description" content="Alangalang Leyte Basketball Tournaments: where communities compete, teams unite. Connecting basketball communities through organized tournaments, seamless team management, and competitive play.">
 
     <link rel="stylesheet" href="{{ asset('css/brgyhoops.css') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -982,19 +982,17 @@
 
                     <div class="hero-label">
                         <i class="fa-solid fa-basketball" aria-hidden="true"></i>
-                        Inter-Barangay Basketball
+                        Alangalang Leyte Basketball Tournaments
                     </div>
 
                     <h1>
-                        One Community.
-                        <span>One Court.</span>
-                        One Game.
+                        Where Communities Compete,
+                        <span>Teams Unite.</span>
                     </h1>
 
                     <p class="hero-description">
-                        Bringing barangays together through basketball.
-                        Keep your tournament organized with a central place
-                        for teams, game schedules, standings, and results.
+                        Connecting basketball communities through organized
+                        tournaments, seamless team management, and competitive play.
                     </p>
 
                     <div class="hero-actions">
@@ -1079,14 +1077,15 @@
 
                         <p>
                             Follow the action throughout the tournament.
-                            BrgyHoops brings essential basketball tournament
-                            information together in one convenient platform.
+                            BrgyHoops brings essential information for
+                            Alangalang Leyte Basketball Tournaments together
+                            in one convenient platform.
                         </p>
                     </div>
 
                     <div class="section-side-note">
                         <i class="fa-solid fa-basketball" aria-hidden="true"></i>
-                        Built for barangay basketball
+                        Built for community basketball
                     </div>
                 </div>
 
@@ -1103,7 +1102,7 @@
                         <h3>Teams & Players</h3>
 
                         <p>
-                            Keep participating barangays, teams, and player
+                            Keep participating communities, teams, and player
                             information organized throughout the tournament.
                         </p>
 
@@ -1192,8 +1191,9 @@
 
                         <p>
                             Create your BrgyHoops account and become part of
-                            your community basketball tournament. Whether you're
-                            a player or a team manager, there's a place for you.
+                            Alangalang Leyte Basketball Tournaments, whether your
+                            team comes from Alangalang or a neighboring town. Players
+                            and team managers alike have a place here.
                         </p>
                     </div>
 
@@ -1218,8 +1218,8 @@
                     <a href="/" class="footer-brand">Brgy<span>Hoops</span></a>
 
                     <p class="footer-description">
-                        Inter-Barangay Basketball Tournament Management System.
-                        Bringing communities together, one game at a time.
+                        Alangalang Leyte Basketball Tournaments.
+                        Where communities compete, teams unite.
                     </p>
                 </div>
 

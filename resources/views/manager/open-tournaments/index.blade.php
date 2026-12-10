@@ -96,7 +96,7 @@
                             @if (filled($tournament->venue))
                                 <div class="note">
                                     <strong>Venue:</strong>
-                                    {{ $tournament->venue }}
+                                    {{ \App\Support\Barangays::display($tournament->venue) }}
                                 </div>
                             @endif
 

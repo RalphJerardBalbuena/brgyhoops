@@ -20,7 +20,7 @@
         <div class="container-narrow">
             @include('partials.flash')
 
-            <form method="POST" action="{{ route('admin.tournaments.update', $tournament) }}" class="card form-card">
+            <form method="POST" action="{{ route('admin.tournaments.update', $tournament) }}" class="card form-card" data-validate data-validate-message="Please complete all required fields before saving the tournament.">
                 @csrf
                 @method('PUT')
 

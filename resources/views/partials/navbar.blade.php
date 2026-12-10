@@ -30,14 +30,25 @@
         'player' => [
             ['My Team', 'fa-people-group', route('player.teams.index'), ['player.teams.*']],
             ['Schedule', 'fa-calendar-days', route('player.schedule'), ['player.schedule']],
-            ['Public Site', 'fa-display', route('public.dashboard'), ['public.*']],
+            ['Profile', 'fa-id-card', route('player.profile.edit'), ['player.profile.*']],
+            ['Public Site', 'fa-display', route('public.dashboard'), ['public.dashboard', 'public.tournament', 'public.bracket']],
         ],
         default => [
             ['Home', 'fa-house', route('home'), ['home']],
-            ['Tournaments', 'fa-trophy', route('public.dashboard'), ['public.*']],
+            ['Tournaments', 'fa-trophy', route('public.dashboard'), ['public.dashboard', 'public.tournament', 'public.bracket']],
             ['Login', 'fa-right-to-bracket', route('login'), ['login', 'password.request']],
         ],
     };
+
+    // Announcements: managed by admins, readable by everyone else.
+    if (\App\Models\Announcement::supported()) {
+        if ($navRole === 'admin') {
+            $navItems[] = ['Announcements', 'fa-bullhorn', route('admin.announcements.index'), ['admin.announcements.*']];
+        } elseif ($navRole !== 'team_manager') {
+            // Managers see announcements on their dashboard.
+            array_splice($navItems, -1, 0, [['Announcements', 'fa-bullhorn', route('public.announcements'), ['public.announcements']]]);
+        }
+    }
 @endphp
 
 <nav class="navbar">

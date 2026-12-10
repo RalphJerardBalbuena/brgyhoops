@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Team;
 use App\Models\TournamentApplication;
 use App\Support\TournamentApplications;
 use Illuminate\Http\RedirectResponse;
@@ -48,7 +49,32 @@ class AdminTournamentApplicationController extends Controller
             ->orderByDesc('id')
             ->get();
 
-        return view('admin.tournament-applications', compact('applications'));
+        // Managers may reapply after a rejection: group each manager's
+        // applications per tournament so the latest one is the active
+        // application and earlier ones are shown as history.
+        $attempts = $applications
+            ->groupBy(fn (TournamentApplication $application) => $application->tournament_id . ':' . $application->user_id)
+            ->map(fn ($group) => $group->sortBy('id')->values());
+
+        $latestIds = $attempts->map(fn ($group) => $group->last()->id)->values()->all();
+
+        // S4.5/S4.6: each applicant's own team and its submitted players,
+        // so the admin sees who is entering before deciding.
+        $playerReview = Team::supportsPlayerReview();
+
+        $teams = Team::with(array_merge(
+                ['tournament', 'roster'],
+                $playerReview ? ['submittedPlayers' => fn ($query) => $query->orderBy('name')] : [],
+                // The team's entry fee proof, so it can be inspected before approving.
+                \App\Models\Tournament::supportsEntryFee() ? ['payment'] : []
+            ))
+            ->whereIn('tournament_id', $applications->pluck('tournament_id')->unique())
+            ->whereIn('user_id', $applications->pluck('user_id')->unique())
+            ->orderBy('id')
+            ->get()
+            ->groupBy(fn (Team $team) => $team->tournament_id . ':' . $team->user_id);
+
+        return view('admin.tournament-applications', compact('applications', 'teams', 'playerReview', 'attempts', 'latestIds'));
     }
 
     /**

@@ -28,6 +28,18 @@ class Game extends Model
         'longitude' => 'float',
     ];
 
+    protected static function booted(): void
+    {
+        // S4.9: link games to their bracket fixture and advance winners.
+        static::saved(fn (Game $game) => \App\Support\Brackets::gameSaved($game));
+        static::deleted(fn (Game $game) => \App\Support\Brackets::gameDeleted($game));
+    }
+
+    public function bracketMatch(): BelongsTo
+    {
+        return $this->belongsTo(BracketMatch::class);
+    }
+
     /**
      * Whether the games.latitude/longitude columns exist (their migration has run).
      */

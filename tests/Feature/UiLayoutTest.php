@@ -71,7 +71,14 @@ class UiLayoutTest extends TestCase
 
     public function test_homepage_and_auth_pages_still_render(): void
     {
-        $this->get('/')->assertOk()->assertSee('One Community.');
+        $this->get('/')->assertOk()
+            ->assertSee('Alangalang Leyte Basketball Tournaments')
+            ->assertSee('Where Communities Compete,')
+            ->assertSee('Teams Unite.')
+            ->assertSee('Connecting basketball communities through organized tournaments, seamless team management, and competitive play.', false)
+            ->assertSee('<title>BrgyHoops | Alangalang Leyte Basketball Tournaments</title>', false)
+            ->assertDontSee('One Municipality.')
+            ->assertDontSee('Many Barangays.');
         $this->get('/login')->assertOk()->assertSee('Welcome');
         $this->get('/register')->assertOk();
 

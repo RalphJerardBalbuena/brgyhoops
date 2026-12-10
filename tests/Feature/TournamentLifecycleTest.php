@@ -379,6 +379,8 @@ class TournamentLifecycleTest extends TestCase
         // A team in a tournament that has started by date accepts requests.
         $this->travelTo('2026-11-10 04:00:00');
         $openTeam = Team::create(['tournament_id' => $upcoming->id, 'user_id' => $manager->id, 'name' => 'On Time']);
+        // Teams take players once their manager takes part (S4 finding #5).
+        $upcoming->users()->attach($manager->id);
 
         $this->actingAs($player)
             ->post(route('player.teams.request', $openTeam))

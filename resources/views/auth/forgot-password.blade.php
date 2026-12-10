@@ -11,35 +11,14 @@
                 <h1>Forgot <span>Password?</span></h1>
 
                 <p class="auth-description">
-                    Enter your email address and we will send you
-                    instructions to reset your password.
+                    Please contact your administrator to reset your password.
                 </p>
 
-                @include('partials.flash')
-
-                <form action="#" method="POST">
-                    @csrf
-
-                    <div class="field">
-                        <label for="email">
-                            <i class="fa-regular fa-envelope" aria-hidden="true"></i>
-                            Email
-                        </label>
-
-                        <input
-                            type="email"
-                            id="email"
-                            name="email"
-                            placeholder="Enter your email"
-                            required
-                        >
-                    </div>
-
-                    <button type="submit" class="button button-primary button-block" style="margin-top: 22px;">
-                        Send Reset Link
-                        <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
-                    </button>
-                </form>
+                <div class="note" data-password-reset-info>
+                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                    For your account's security, passwords are reset by a BrgyHoops administrator.
+                    Contact your tournament organizer and give them the email address you registered with.
+                </div>
 
                 <a class="auth-back" href="/login">
                     <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>

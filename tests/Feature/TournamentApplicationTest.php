@@ -7,7 +7,6 @@ use App\Models\Tournament;
 use App\Models\TournamentApplication;
 use App\Models\User;
 use App\Support\TournamentApplications;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -51,8 +50,15 @@ class TournamentApplicationTest extends TestCase
 
     private function apply(?Tournament $tournament = null, ?User $as = null, array $data = [])
     {
-        return $this->actingAs($as ?? $this->manager)
-            ->post(route('manager.open-tournaments.apply', $tournament ?? $this->open), $data);
+        $tournament ??= $this->open;
+        $as ??= $this->manager;
+
+        if ($as->role === 'team_manager') {
+            $this->giveTeam($as, $tournament);
+        }
+
+        return $this->actingAs($as)
+            ->post(route('manager.open-tournaments.apply', $tournament), $data);
     }
 
     private function pendingApplication(?User $manager = null, ?Tournament $tournament = null): TournamentApplication
@@ -172,19 +178,27 @@ class TournamentApplicationTest extends TestCase
 
         $this->assertDatabaseCount('tournament_applications', 1);
 
-        // Still a duplicate after rejection (one application per manager and tournament).
-        $this->reject(TournamentApplication::sole());
-        $this->apply()->assertSessionHas('error', TournamentApplications::DUPLICATE);
+        // After a rejection the manager may apply again: a new pending row,
+        // with the rejected one kept.
+        $rejected = TournamentApplication::sole();
+        $this->reject($rejected);
+        $this->apply()->assertSessionHas('success');
 
-        $this->assertDatabaseCount('tournament_applications', 1);
-        $this->assertSame('rejected', TournamentApplication::sole()->status);
+        $this->assertDatabaseCount('tournament_applications', 2);
+        $this->assertSame('rejected', $rejected->fresh()->status);
+
+        // The new pending application blocks duplicates again.
+        $this->apply()->assertSessionHas('error', TournamentApplications::DUPLICATE);
+        $this->assertDatabaseCount('tournament_applications', 2);
     }
 
-    public function test_the_database_enforces_one_application_per_manager_and_tournament(): void
+    public function test_the_database_keeps_application_history_while_submission_refuses_active_duplicates(): void
     {
-        $this->pendingApplication();
-
-        $this->expectException(UniqueConstraintViolationException::class);
+        // The table can hold several applications per manager and tournament
+        // (rejected history), so the one-active-application rule is enforced
+        // by TournamentApplications, not by a unique index.
+        $rejected = $this->pendingApplication();
+        $rejected->forceFill(['status' => 'rejected'])->save();
 
         DB::table('tournament_applications')->insert([
             'tournament_id' => $this->open->id,
@@ -193,12 +207,20 @@ class TournamentApplicationTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+
+        $this->assertDatabaseCount('tournament_applications', 2);
+
+        $this->giveTeam($this->manager, $this->open);
+        $this->assertSame([TournamentApplications::DUPLICATE], TournamentApplications::submit($this->manager, $this->open));
+        $this->assertDatabaseCount('tournament_applications', 2);
     }
 
     public function test_a_concurrent_duplicate_is_reported_instead_of_crashing(): void
     {
         // Simulate another request inserting the same application between the
         // eligibility check and this request's insert.
+        $this->giveTeam($this->manager, $this->open);
+
         TournamentApplication::creating(function (TournamentApplication $application) {
             DB::table('tournament_applications')->insert([
                 'tournament_id' => $application->tournament_id,

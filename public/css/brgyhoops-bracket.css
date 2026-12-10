@@ -1,0 +1,85 @@
+/* =========================================================
+   BrgyHoops bracket board (S4.9). Uses the app tokens.
+   ========================================================= */
+
+.bracket-board { display: grid; gap: 28px; }
+
+.bracket-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+.bracket-section-title {
+    font-family: "Barlow Condensed", sans-serif;
+    font-size: 1.5rem;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+}
+
+.bracket-rounds {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(220px, 1fr);
+    gap: 18px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+}
+
+.bracket-rounds-list {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    overflow-x: visible;
+}
+
+.bracket-round { display: flex; flex-direction: column; justify-content: space-around; gap: 12px; }
+
+.bracket-round-title {
+    font-size: .8rem;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--red);
+}
+
+.bracket-match {
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 10px 12px;
+}
+
+.bracket-match.is-bye { background: var(--light); border-style: dashed; }
+
+.bracket-match-label { font-size: .75rem; font-weight: 700; color: var(--muted); margin-bottom: 6px; }
+
+.bracket-slot {
+    padding: 6px 8px;
+    border-radius: 8px;
+    font-weight: 700;
+    color: var(--dark);
+    overflow-wrap: anywhere;
+}
+
+.bracket-slot + .bracket-slot { border-top: 1px solid var(--border); }
+.bracket-slot.is-tbd { color: var(--muted); font-weight: 500; font-style: italic; }
+.bracket-slot.is-winner { background: var(--green-soft); color: var(--green); }
+
+.bracket-match-note { font-size: .78rem; color: var(--muted); margin-top: 6px; }
+
+/* Reveal animation: purely visual, replays the saved draw. */
+.bracket-board.is-revealing .bracket-slot[data-bracket-slot] { color: var(--muted); }
+.bracket-slot.is-shuffling { animation: bracket-flicker .12s linear infinite alternate; }
+.bracket-slot.is-revealed { animation: bracket-pop .45s ease-out; }
+
+@keyframes bracket-flicker { from { opacity: .45; } to { opacity: 1; } }
+@keyframes bracket-pop {
+    0% { transform: scale(.92); background: var(--red-soft); }
+    60% { transform: scale(1.04); }
+    100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bracket-slot.is-shuffling, .bracket-slot.is-revealed { animation: none; }
+}
+
+@media (max-width: 640px) {
+    .bracket-rounds { grid-auto-columns: minmax(200px, 85%); }
+}

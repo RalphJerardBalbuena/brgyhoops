@@ -214,6 +214,30 @@
                 @endforelse
             </section>
 
+            <!-- Announcements (published only) -->
+            <section class="page-section" data-manager-announcements>
+                <div class="section-heading">
+                    <div>
+                        <div class="section-kicker">Announcements</div>
+                        <h2>Latest Announcements</h2>
+                        <p>Updates from the organizers for {{ $activeTournament->name }} and all tournaments.</p>
+                    </div>
+                </div>
+
+                @if (($announcements ?? collect())->isNotEmpty())
+                    @include('announcements._list', ['announcements' => $announcements])
+
+                    <div class="button-row" style="margin-top: 16px;">
+                        <a href="{{ route('public.announcements', ['tournament' => $activeTournament->id]) }}" class="button button-light button-sm">
+                            All announcements
+                            <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                @else
+                    <p class="card-text">No announcements yet.</p>
+                @endif
+            </section>
+
             <!-- Upcoming Games -->
             <section class="page-section">
                 <div class="section-heading">

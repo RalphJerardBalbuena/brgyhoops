@@ -31,6 +31,43 @@
     </div>
 @endif
 
+@include('teams._payment', ['team' => $team])
+
+@if (\App\Models\Team::supportsPlayerReview())
+    @php
+        // S4.7/S4.8: players an admin rejected individually (kept as history)
+        // and the team's replacement window.
+        $adminRejected = $team->submittedPlayers()
+            ->wherePivot('status', \App\Support\RosterRules::ADMIN_REJECTED)
+            ->orderBy('name')
+            ->get();
+        $replacementOpen = \App\Support\RosterRules::replacementWindowOpen($team);
+    @endphp
+
+    @if ($adminRejected->isNotEmpty())
+        <div class="note" style="border-left-color: var(--amber);" data-admin-rejected-players>
+            <strong>Players rejected by the admin:</strong>
+            <ul>
+                @foreach ($adminRejected as $rejectedPlayer)
+                    <li>{{ $rejectedPlayer->name }} — {{ $rejectedPlayer->pivot->rejection_reason }}</li>
+                @endforeach
+            </ul>
+
+            @if ($team->replacement_deadline)
+                @if ($replacementOpen)
+                    You can approve up to {{ \App\Support\RosterRules::replacementSlotsRemaining($team) }} replacement player(s) until
+                    <strong>{{ \App\Support\RosterRules::localDeadline($team)->format('M d, Y h:i A') }} PHT</strong>
+                    (roster {{ $minPlayers }}–{{ $maxPlayers }} players; age rules apply).
+                @else
+                    The replacement deadline ({{ \App\Support\RosterRules::localDeadline($team)->format('M d, Y h:i A') }} PHT) has passed. An administrator will review the roster.
+                @endif
+            @else
+                The administrator has not set a replacement deadline yet.
+            @endif
+        </div>
+    @endif
+@endif
+
 <div style="margin-top: 16px;">
     <div class="detail-label">Players</div>
 

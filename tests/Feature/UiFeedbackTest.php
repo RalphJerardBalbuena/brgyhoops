@@ -224,6 +224,7 @@ class UiFeedbackTest extends TestCase
             'password' => 'secret123',
             'password_confirmation' => 'secret123',
             'role' => 'player',
+            'birthdate' => '2005-06-15',
         ])->assertRedirect('/login');
 
         $this->get('/login')
@@ -286,13 +287,20 @@ class UiFeedbackTest extends TestCase
 
         $this->assertStringContainsString('name="_token"', $gamesHtml);
 
+        // Only a draft/rejected team with no games can be deleted, and that
+        // uses the custom dialog; the approved team with a game is locked.
+        $draft = $this->team('Draft Squad');
+
         $this->actingAs($this->manager)
             ->withSession(['active_tournament_id' => $this->tournament->id])
             ->get(route('teams.index'))
             ->assertOk()
-            ->assertSee('data-confirm="Delete Delete Home? Its roster, join requests, and scheduled games will also be removed. This cannot be undone."', false)
+            ->assertSee('action="' . route('teams.destroy', $draft) . '"', false)
+            ->assertSee('data-confirm="Delete Draft Squad? Its roster and join requests will also be removed. This cannot be undone."', false)
             ->assertSee('data-confirm-action="Delete team"', false)
-            ->assertSee('data-confirm-variant="danger"', false);
+            ->assertSee('data-confirm-variant="danger"', false)
+            ->assertDontSee('action="' . route('teams.destroy', $home) . '"', false)
+            ->assertSee('This team is part of the tournament record and cannot be deleted.');
     }
 
     public function test_review_actions_use_dialogs_and_no_native_confirm_remains(): void

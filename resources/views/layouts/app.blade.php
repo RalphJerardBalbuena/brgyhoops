@@ -7,7 +7,7 @@
     @hasSection('title')
         <title>@yield('title') | BrgyHoops</title>
     @else
-        <title>BrgyHoops | Inter-Barangay Basketball</title>
+        <title>BrgyHoops | Alangalang Leyte Basketball Tournaments</title>
     @endif
 
     <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -7,6 +7,7 @@ use App\Models\Tournament;
 use App\Notifications\GameDetails;
 use App\Notifications\GameScheduleChanged;
 use App\Notifications\GameScheduled;
+use App\Support\RosterRules;
 use App\Support\SafeNotifier;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -183,6 +184,13 @@ class GameController extends Controller
                     $validator->errors()->add(
                         $field,
                         "The {$label} team ({$team->name}) must be approved by an admin before it can be scheduled."
+                    );
+                } elseif (!$alreadyInGame && RosterRules::reviewProblems($team) !== []) {
+                    // An approved team whose roster fell out of compliance after
+                    // an admin rejected players needs review first (S4.7).
+                    $validator->errors()->add(
+                        $field,
+                        "The {$label} team ({$team->name}) needs admin review: " . implode(' ', RosterRules::reviewProblems($team))
                     );
                 }
             }

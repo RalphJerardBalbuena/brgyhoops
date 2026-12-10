@@ -5,7 +5,7 @@
 @php
     $pendingCount = $myRequests->filter(fn ($team) => $team->pivot->status === 'pending')->count();
     $approvedCount = $myTeam ? 1 : 0;
-    $requestHistory = $myRequests->filter(fn ($team) => in_array($team->pivot->status, ['pending', 'rejected'], true));
+    $requestHistory = $myRequests->filter(fn ($team) => in_array($team->pivot->status, ['pending', 'rejected', \App\Support\RosterRules::ADMIN_REJECTED], true));
 @endphp
 
 @section('content')
@@ -175,6 +175,8 @@
                                                 <div class="list-caption">
                                                     @if ($requestedTeam->pivot->status === 'pending')
                                                         Waiting for the manager to review your request.
+                                                    @elseif ($requestedTeam->pivot->status === \App\Support\RosterRules::ADMIN_REJECTED)
+                                                        Not eligible for this team. An administrator removed you from its roster. You may join a different team.
                                                     @elseif ($myTeam)
                                                         Not approved — you are already on {{ $myTeam->name }}.
                                                     @else
@@ -184,7 +186,11 @@
                                             </div>
                                         </div>
 
-                                        <x-status-badge :status="$requestedTeam->pivot->status" />
+                                        @if ($requestedTeam->pivot->status === \App\Support\RosterRules::ADMIN_REJECTED)
+                                            <span class="badge badge-rejected">Not eligible</span>
+                                        @else
+                                            <x-status-badge :status="$requestedTeam->pivot->status" />
+                                        @endif
                                     </div>
                                 @endforeach
                             </div>
@@ -235,6 +241,8 @@
                                                 <span class="badge badge-approved">Approved</span>
                                             @elseif ($requestStatus === 'rejected')
                                                 <span class="badge badge-rejected">Rejected</span>
+                                            @elseif ($requestStatus === \App\Support\RosterRules::ADMIN_REJECTED)
+                                                <span class="badge badge-rejected">Not eligible</span>
                                             @endif
                                         </div>
 
@@ -250,7 +258,7 @@
                                         </p>
 
                                         <p class="card-text" style="margin-top: 8px;">
-                                            {{ $team->description ?: 'Join this team and take part in the community basketball action.' }}
+                                            {{ $team->description ?: 'Join this team and take part in the tournament action.' }}
                                         </p>
 
                                         <div class="details">
@@ -270,6 +278,11 @@
                                                 <span class="card-text">
                                                     <i class="fa-solid fa-hourglass-half" style="color: var(--amber);" aria-hidden="true"></i>
                                                     Waiting for the manager to review your request.
+                                                </span>
+                                            @elseif ($requestStatus === \App\Support\RosterRules::ADMIN_REJECTED)
+                                                <span class="card-text" data-not-eligible>
+                                                    <i class="fa-solid fa-ban text-red" aria-hidden="true"></i>
+                                                    Not eligible for this team.
                                                 </span>
                                             @elseif ($requestStatus === 'rejected')
                                                 <span class="card-text">

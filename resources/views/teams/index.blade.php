@@ -24,6 +24,10 @@
         <div class="container">
             @include('partials.flash')
 
+            <section class="page-section">
+                <x-tournament-published-details :tournament="$activeTournament" />
+            </section>
+
             @if ($teams->isEmpty())
                 <div class="empty-state">
                     <div class="empty-icon">
@@ -73,11 +77,12 @@
                                     Edit Team
                                 </a>
 
+                                @if (\App\Support\RosterRules::deletionProblems($team) === [])
                                 <form
                                     method="POST"
                                     action="{{ route('teams.destroy', $team) }}"
                                     class="inline-form"
-                                    data-confirm="Delete {{ $team->name }}? Its roster, join requests, and scheduled games will also be removed. This cannot be undone."
+                                    data-confirm="Delete {{ $team->name }}? Its roster and join requests will also be removed. This cannot be undone."
                                     data-confirm-title="Delete this team?"
                                     data-confirm-action="Delete team"
                                     data-confirm-variant="danger"
@@ -94,6 +99,12 @@
                                         Delete Team
                                     </button>
                                 </form>
+                                @else
+                                    <span class="card-text muted" data-team-not-deletable>
+                                        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+                                        This team is part of the tournament record and cannot be deleted.
+                                    </span>
+                                @endif
                             </div>
                         </article>
                     @endforeach

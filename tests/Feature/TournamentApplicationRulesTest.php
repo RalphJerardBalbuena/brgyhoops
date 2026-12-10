@@ -53,13 +53,21 @@ class TournamentApplicationRulesTest extends TestCase
 
     private function apply(Tournament $tournament, ?User $as = null)
     {
-        return $this->actingAs($as ?? $this->manager)->post(route('manager.open-tournaments.apply', $tournament));
+        $as ??= $this->manager;
+
+        if ($as->role === 'team_manager') {
+            $this->giveTeam($as, $tournament);
+        }
+
+        return $this->actingAs($as)->post(route('manager.open-tournaments.apply', $tournament));
     }
 
     private function application(Tournament $tournament, ?User $manager = null): TournamentApplication
     {
+        // The latest application (a manager may reapply after a rejection).
         return TournamentApplication::where('tournament_id', $tournament->id)
             ->where('user_id', ($manager ?? $this->manager)->id)
+            ->orderByDesc('id')
             ->firstOrFail();
     }
 
@@ -130,19 +138,28 @@ class TournamentApplicationRulesTest extends TestCase
         $this->apply($this->d, $other)->assertSessionHas('success');
     }
 
-    public function test_after_rejection_the_manager_may_apply_to_another_tournament_but_not_the_same_one(): void
+    public function test_after_rejection_the_manager_may_apply_elsewhere_or_reapply_to_the_same_tournament(): void
     {
         $this->apply($this->a)->assertSessionHas('success');
-        $this->reject($this->application($this->a))->assertSessionHas('success');
+        $rejectedA = $this->application($this->a);
+        $this->reject($rejectedA)->assertSessionHas('success');
 
-        // No longer pending, so a new application is allowed...
+        // No longer pending, so a new application is allowed elsewhere...
         $this->apply($this->d)->assertSessionHas('success');
         $this->assertSame('pending', $this->application($this->d)->status);
 
-        // ...but the rejected tournament stays closed (one application per tournament).
+        // ...and, once D is reviewed, again to the rejected tournament: a new
+        // pending application, with the rejected one kept as history.
         $this->reject($this->application($this->d));
-        $this->apply($this->a)->assertSessionHas('error', TournamentApplications::DUPLICATE);
-        $this->assertSame('rejected', $this->application($this->a)->status);
+        $this->apply($this->a)->assertSessionHas('success');
+
+        $this->assertSame('pending', $this->application($this->a)->status);
+        $this->assertNotSame($rejectedA->id, $this->application($this->a)->id);
+        $this->assertSame('rejected', $rejectedA->fresh()->status);
+
+        // The one-pending-application rule still applies across tournaments.
+        $this->apply($this->d)->assertSessionHas('error');
+        $this->assertSame('rejected', $this->application($this->d)->status);
     }
 
     public function test_after_approval_the_manager_may_apply_to_a_non_overlapping_tournament(): void

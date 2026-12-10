@@ -2,8 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Team;
 use App\Models\Tournament;
+use App\Models\User;
 use App\Support\TournamentApplications;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 /**
@@ -30,10 +36,12 @@ class ManagerOpenTournamentController extends Controller
 
         $assignedIds = $this->assignedTournamentIds();
 
-        // The manager's own applications, keyed by tournament.
+        // The manager's latest application per tournament (earlier rejected
+        // ones are history), keyed by tournament.
         $applications = auth()->user()
             ->tournamentApplications()
             ->whereIn('tournament_id', $tournaments->modelKeys())
+            ->orderBy('id')
             ->get()
             ->keyBy('tournament_id');
 
@@ -49,18 +57,99 @@ class ManagerOpenTournamentController extends Controller
 
         $isAssigned = in_array($tournament->id, $this->assignedTournamentIds(), true);
 
-        $application = auth()->user()
-            ->tournamentApplications()
-            ->where('tournament_id', $tournament->id)
-            ->first();
+        // The latest application decides the current state; earlier ones are history.
+        $application = TournamentApplications::latestApplication(auth()->user(), $tournament);
 
-        // Whether a conflict-closed application could be resubmitted now. Only
-        // decides what the page offers; submitting rechecks everything.
-        $reapplyProblems = $application?->status === 'conflict'
+        // Whether a conflict-closed or rejected application could be followed
+        // by a new submission now. Only decides what the page offers;
+        // submitting rechecks everything on the server.
+        $reapplyProblems = in_array($application?->status, ['conflict', 'rejected'], true)
             ? TournamentApplications::submissionProblems(auth()->user(), $tournament)
             : [];
 
-        return view('manager.open-tournaments.show', compact('tournament', 'isAssigned', 'application', 'reapplyProblems'));
+        // S4.5: the manager's own team here (required before applying).
+        $team = TournamentApplications::ownTeam(auth()->user(), $tournament);
+        $team?->loadCount(['players as approved_players_count' => fn ($query) => $query->where('player_team.status', 'approved')]);
+
+        return view('manager.open-tournaments.show', compact('tournament', 'isAssigned', 'application', 'reapplyProblems', 'team'));
+    }
+
+    /**
+     * Create the manager's team in an open tournament so they can apply (S4.5).
+     *
+     * Creating a team grants no workspace access; the team is owned by the
+     * signed-in manager and tied to this tournament from the route only.
+     */
+    public function storeTeam(Request $request, Tournament $tournament): RedirectResponse
+    {
+        abort_unless($tournament->isOpenForApplications(), 404);
+
+        $manager = $request->user();
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('teams', 'name')->where('tournament_id', $tournament->id)],
+            'short_name' => ['nullable', 'string', 'max:20'],
+            'description' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'name.unique' => 'Another team in this tournament already uses that name.',
+        ]);
+
+        $redirect = redirect()->route('manager.open-tournaments.show', $tournament);
+
+        $created = DB::transaction(function () use ($manager, $tournament, $validated) {
+            // Serialize per manager so a double submit cannot create two teams.
+            User::whereKey($manager->id)->lockForUpdate()->first();
+
+            if (TournamentApplications::ownTeam($manager, $tournament)) {
+                return false;
+            }
+
+            $tournament->teams()->create([
+                'user_id' => $manager->id,
+                'name' => $validated['name'],
+                'short_name' => $validated['short_name'] ?? null,
+                'description' => $validated['description'] ?? null,
+            ]);
+
+            return true;
+        });
+
+        return $created
+            ? $redirect->with('success', 'Team created. You can now apply to this tournament.')
+            : $redirect->with('error', 'You already have a team in this tournament.');
+    }
+
+    /**
+     * Delete the manager's unused pre-application team (finding #5).
+     */
+    public function destroyTeam(Request $request, Tournament $tournament, Team $team): RedirectResponse
+    {
+        abort_unless((int) $team->tournament_id === (int) $tournament->id, 404);
+        abort_unless((int) $team->user_id === (int) $request->user()->id, 403);
+
+        $problems = DB::transaction(function () use ($request, $team) {
+            $locked = Team::whereKey($team->id)->lockForUpdate()->first();
+
+            if (!$locked) {
+                return ['This team no longer exists.'];
+            }
+
+            if ($problems = TournamentApplications::teamDeletionProblems($request->user(), $locked)) {
+                return $problems;
+            }
+
+            $locked->delete();
+
+            return [];
+        });
+
+        $redirect = $tournament->isOpenForApplications()
+            ? redirect()->route('manager.open-tournaments.show', $tournament)
+            : redirect()->route('manager.open-tournaments.index');
+
+        return $problems
+            ? $redirect->with('error', implode(' ', $problems))
+            : $redirect->with('success', 'Team deleted.');
     }
 
     /**

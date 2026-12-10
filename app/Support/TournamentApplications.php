@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\TournamentApplication;
 use App\Models\User;
@@ -26,7 +27,13 @@ use Illuminate\Support\Facades\DB;
  * approved, the manager's other pending applications that now overlap it
  * are closed with status "conflict" (kept, not deleted). A conflict-closed
  * application can be resubmitted once the manager is eligible again (e.g.
- * after elimination); rejected applications stay final.
+ * after elimination); it is reopened in place.
+ *
+ * A rejected application is final as a record but does not block the
+ * manager: they may apply to the same tournament again (for example after
+ * uploading a missing proof of payment). Each such reapplication is a new
+ * pending row; earlier rejected rows are kept as history. At most one
+ * pending or approved application per manager and tournament is allowed.
  *
  * Workspace access is granted only by approve(), which adds the
  * tournament_user row in the same transaction as the status change.
@@ -34,6 +41,24 @@ use Illuminate\Support\Facades\DB;
 class TournamentApplications
 {
     public const DUPLICATE = 'You have already applied to this tournament.';
+
+    /**
+     * Application statuses that block another application to the same
+     * tournament. Rejected (and conflict-closed) ones do not.
+     */
+    public const ACTIVE_STATUSES = ['pending', 'approved'];
+
+    /**
+     * The manager's most recent application to the tournament, if any.
+     * Earlier (rejected) applications are kept as history.
+     */
+    public static function latestApplication(User $manager, Tournament $tournament): ?TournamentApplication
+    {
+        return $tournament->applications()
+            ->where('user_id', $manager->id)
+            ->orderByDesc('id')
+            ->first();
+    }
 
     /**
      * Reasons the manager may not apply to the tournament.
@@ -54,11 +79,10 @@ class TournamentApplications
             return ['You are already assigned to this tournament.'];
         }
 
-        // One application per manager and tournament; only a conflict-closed
-        // one may be resubmitted.
-        $existing = $tournament->applications()->where('user_id', $manager->id)->first();
-
-        if ($existing && $existing->status !== 'conflict') {
+        // At most one active (pending or approved) application per manager
+        // and tournament. After a rejection the manager may apply again as a
+        // new application; a conflict-closed one is reopened (see submit()).
+        if (in_array(self::latestApplication($manager, $tournament)?->status, self::ACTIVE_STATUSES, true)) {
             return [self::DUPLICATE];
         }
 
@@ -82,7 +106,88 @@ class TournamentApplications
             ];
         }
 
+        // S4.5: the manager applies with their own team in this tournament.
+        if (!self::ownTeam($manager, $tournament)) {
+            return [self::NO_TEAM];
+        }
+
         return [];
+    }
+
+    public const NO_TEAM = 'Create your team for this tournament before applying.';
+
+    /**
+     * Limit teams to those players may see and join: the manager has
+     * participation (tournament_user) or a pending application in the team's
+     * tournament. A pre-application team, or one whose manager was rejected,
+     * stays hidden (finding #5).
+     */
+    public static function scopeOpenToPlayers($query): void
+    {
+        $query->where(function ($query) {
+            $query->whereExists(fn ($assigned) => $assigned->from('tournament_user')
+                ->whereColumn('tournament_user.tournament_id', 'teams.tournament_id')
+                ->whereColumn('tournament_user.user_id', 'teams.user_id'))
+                ->orWhereExists(fn ($applied) => $applied->from('tournament_applications')
+                    ->whereColumn('tournament_applications.tournament_id', 'teams.tournament_id')
+                    ->whereColumn('tournament_applications.user_id', 'teams.user_id')
+                    ->where('tournament_applications.status', 'pending'));
+        });
+    }
+
+    public static function teamIsOpenToPlayers(Team $team): bool
+    {
+        return Team::whereKey($team->id)->where(fn ($query) => self::scopeOpenToPlayers($query))->exists();
+    }
+
+    /**
+     * Reasons the manager may not delete their pre-application team, empty
+     * when allowed. Only an unused draft may go: no pending or approved
+     * application, no workspace access, and no players, payment or games.
+     *
+     * @return array<int, string>
+     */
+    public static function teamDeletionProblems(User $manager, Team $team): array
+    {
+        if ($manager->role !== 'team_manager' || (int) $team->user_id !== (int) $manager->id) {
+            return ['You can only delete your own team.'];
+        }
+
+        $tournament = $team->tournament;
+
+        if (($team->application_status ?? 'draft') !== 'draft') {
+            return ['Only a team that has not been submitted can be deleted here.'];
+        }
+
+        if ($tournament->users()->whereKey($manager->id)->exists()) {
+            return ['You take part in this tournament; manage the team from your workspace instead.'];
+        }
+
+        if ($tournament->applications()->where('user_id', $manager->id)->whereIn('status', ['pending', 'approved'])->exists()) {
+            return ['This team is part of an active application and cannot be deleted.'];
+        }
+
+        if (DB::table('player_team')->where('team_id', $team->id)->exists()) {
+            return ['Players have requested or joined this team, so it cannot be deleted.'];
+        }
+
+        // Games, payment and bracket checks shared with the workspace delete.
+        return RosterRules::deletionProblems($team);
+    }
+
+    /**
+     * The manager's own team in the tournament that can be entered, or null.
+     *
+     * Ownership and tournament association come from the stored team row
+     * (teams.user_id and teams.tournament_id), never from the request.
+     */
+    public static function ownTeam(User $manager, Tournament $tournament): ?Team
+    {
+        return $tournament->teams()
+            ->where('user_id', $manager->id)
+            ->whereNull('eliminated_at')
+            ->orderBy('id')
+            ->first();
     }
 
     /**
@@ -204,11 +309,11 @@ class TournamentApplications
                     return $problems;
                 }
 
-                $existing = $tournament->applications()->where('user_id', $manager->id)->first();
+                $existing = self::latestApplication($manager, $tournament);
 
-                if ($existing) {
-                    // Reopen the conflict-closed application (same row, so the
-                    // one-per-tournament rule still holds).
+                if ($existing?->status === 'conflict') {
+                    // Reopen the conflict-closed application (same row; it was
+                    // closed automatically, not by an admin decision).
                     $now = now();
                     $reopened = TournamentApplication::whereKey($existing->id)
                         ->where('status', 'conflict')
@@ -223,12 +328,25 @@ class TournamentApplications
                     return $reopened === 1 ? [] : [self::DUPLICATE];
                 }
 
+                // First application, or a fresh one after a rejection: always
+                // a new row, so the rejected application stays as history.
                 $tournament->applications()->create(['user_id' => $manager->id]);
+
+                // Safety net: if another active application appeared meanwhile,
+                // undo this one rather than keep two.
+                $active = $tournament->applications()
+                    ->where('user_id', $manager->id)
+                    ->whereIn('status', self::ACTIVE_STATUSES)
+                    ->count();
+
+                if ($active > 1) {
+                    throw new DuplicateApplication();
+                }
 
                 return [];
             });
-        } catch (UniqueConstraintViolationException) {
-            // A concurrent submission won the race; the unique index kept one row.
+        } catch (UniqueConstraintViolationException|DuplicateApplication) {
+            // A concurrent submission won the race; nothing of ours was kept.
             return [self::DUPLICATE];
         }
     }

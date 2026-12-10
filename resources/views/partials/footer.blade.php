@@ -10,8 +10,8 @@
                 <a href="/" class="footer-brand">Brgy<span>Hoops</span></a>
 
                 <p class="footer-description">
-                    Inter-Barangay Basketball Tournament Management System.
-                    Bringing communities together, one game at a time.
+                    Alangalang Leyte Basketball Tournaments.
+                    Where communities compete, teams unite.
                 </p>
             </div>
 
