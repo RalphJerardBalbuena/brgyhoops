@@ -100,7 +100,7 @@ Optional `.env` settings:
 | Setting | Purpose |
 |---|---|
 | `GOOGLE_MAPS_EMBED_API_KEY` | Embedded venue maps. Without it, pages show the address and a directions link. |
-| `MAIL_*`, `RESEND_API_KEY` | Email notifications and password-reset links. Locally, keep `MAIL_MAILER=log` (emails go to `storage/logs/laravel.log`). Mail failures are logged and never break an action. |
+| `MAIL_*`, `RESEND_API_KEY` | Email notifications and password-reset links. Production uses Gmail SMTP (see step 4); `MAIL_MAILER=log` writes emails to `storage/logs/laravel.log` instead of sending them (only visible when `LOG_LEVEL=debug`). Mail failures are logged and never break an action. |
 | `ROSTER_MIN_PLAYERS` / `ROSTER_MAX_PLAYERS` | Roster limits (default 5 and 12). |
 
 ## Running the tests
@@ -242,27 +242,44 @@ SESSION_SECURE_COOKIE=true
 CACHE_STORE=database
 FILESYSTEM_DISK=local
 
-MAIL_MAILER=resend
-RESEND_API_KEY=PASTE-YOUR-RESEND-API-KEY
-MAIL_FROM_ADDRESS=no-reply@your-verified-domain.org
+MAIL_MAILER=smtp
+MAIL_HOST=smtp.gmail.com
+MAIL_PORT=587
+MAIL_SCHEME=smtp
+MAIL_USERNAME=your-address@gmail.com
+MAIL_PASSWORD=YOUR-16-LETTER-APP-PASSWORD
+MAIL_FROM_ADDRESS=your-address@gmail.com
 MAIL_FROM_NAME="BrgyHoops"
+RESEND_API_KEY=
 
 GOOGLE_MAPS_EMBED_API_KEY=
 ```
 
-Email is sent through [Resend](https://resend.com) over HTTPS (Azure blocks outbound
-port 25, so plain SMTP delivery does not work):
+Email is sent through **Gmail SMTP** on port 587 with TLS (Azure blocks outbound
+port 25, but 587 works):
 
-1. In Resend, add and verify a domain you control (add the DNS records it shows).
-   `cloudapp.azure.com` cannot be verified, so you need your own domain.
-2. Create an API key and put it in `RESEND_API_KEY`. Never commit it.
-3. Set `MAIL_FROM_ADDRESS` to an address on the verified domain.
+1. On the Gmail account, turn on 2-Step Verification, then create an
+   **App Password** (Google Account → Security → App passwords). Your normal
+   Gmail password will not work.
+2. Put the 16 letters (no spaces) in `MAIL_PASSWORD`. Never commit it.
+3. Use the same Gmail address for `MAIL_USERNAME` and `MAIL_FROM_ADDRESS`.
+   `MAIL_SCHEME=smtp` is correct for port 587: TLS is negotiated automatically
+   (STARTTLS). Do not use `tls`, and use `smtps` only with port 465.
+
+Gmail limits a personal account to a few hundred emails a day.
+
+**Planned upgrade: Resend.** Once you own a domain:
+
+1. In [Resend](https://resend.com), add and verify the domain (add the DNS records it
+   shows; `cloudapp.azure.com` cannot be verified) and create an API key.
+2. In `.env`, set `MAIL_MAILER=resend`, `RESEND_API_KEY=<the key>` and
+   `MAIL_FROM_ADDRESS=no-reply@<your-domain>` (the `MAIL_HOST`..`MAIL_PASSWORD`
+   lines are then ignored).
+3. Run `php artisan optimize:clear && php artisan optimize`, reload PHP-FPM, and
+   check with `php artisan mail:test`.
 
 `APP_URL` must be the exact public `https://` address: in production every link,
 including password-reset links in emails, is built from it.
-
-Until the domain is verified, set `MAIL_MAILER=log`; emails are then written to
-`storage/logs/laravel.log` instead of being sent.
 
 Finish the install:
 
@@ -274,7 +291,7 @@ sudo chmod -R 775 storage bootstrap/cache
 php artisan optimize
 ```
 
-Check that email works (prints the full error if it does not, never the API key):
+Check that email works (prints the full error if it does not, never a password or key):
 
 ```bash
 php artisan mail:test you@your-domain.org
@@ -435,6 +452,6 @@ Check each item on the live site, including on a phone:
 | "413 Request Entity Too Large" on upload | Raise `client_max_body_size` in nginx and the PHP upload limits (steps 2 and 6). |
 | `.env` changes have no effect | Run `php artisan optimize:clear && php artisan optimize`. |
 | Site is very slow or MariaDB stops | Swap is missing: check with `free -h` (step 2). |
-| No emails arrive | Run `php artisan mail:test you@your-domain.org` and read the error. Check `MAIL_MAILER=resend`, `RESEND_API_KEY`, and that `MAIL_FROM_ADDRESS` is on a domain verified in Resend. Failures are also logged in `storage/logs/laravel.log`. |
+| No emails arrive | Run `php artisan mail:test you@your-domain.org` and read the error. Gmail: "535 Username and Password not accepted" means `MAIL_PASSWORD` is not a valid App Password (2-Step Verification must be on); a timeout means outbound port 587 is blocked. Resend: check `RESEND_API_KEY` and that `MAIL_FROM_ADDRESS` is on a verified domain. Failures are also logged in `storage/logs/laravel.log`. |
 | Reset links point to the wrong address | Set `APP_URL` to the exact public `https://` address, then run `php artisan optimize:clear && php artisan optimize`. |
 | Maps show only a link | Set `GOOGLE_MAPS_EMBED_API_KEY`, then run `php artisan optimize`. |

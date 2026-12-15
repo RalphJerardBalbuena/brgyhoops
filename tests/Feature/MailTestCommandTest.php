@@ -98,6 +98,40 @@ class MailTestCommandTest extends TestCase
         Mail::assertNothingSent();
     }
 
+    public function test_smtp_mailer_does_not_require_a_resend_api_key(): void
+    {
+        Mail::fake();
+        config([
+            'mail.default' => 'smtp',
+            'mail.from.address' => 'brgyhoops.sender@gmail.com',
+            'services.resend.key' => null,
+        ]);
+
+        $this->artisan('mail:test', ['to' => 'coach@brgyhoops.test'])
+            ->expectsOutputToContain('Mailer: smtp')
+            ->doesntExpectOutputToContain('RESEND_API_KEY')
+            ->expectsOutputToContain('Test email sent to coach@brgyhoops.test.')
+            ->assertExitCode(0);
+
+        Mail::assertSent(TestEmail::class, fn (TestEmail $mail) => $mail->mailerName === 'smtp');
+    }
+
+    public function test_smtp_mailer_still_refuses_an_example_com_sender(): void
+    {
+        Mail::fake();
+        config([
+            'mail.default' => 'smtp',
+            'mail.from.address' => 'hello@example.com',
+            'services.resend.key' => null,
+        ]);
+
+        $this->artisan('mail:test', ['to' => 'coach@brgyhoops.test'])
+            ->expectsOutputToContain('MAIL_FROM_ADDRESS is still an example.com placeholder.')
+            ->assertExitCode(1);
+
+        Mail::assertNothingSent();
+    }
+
     public function test_delivery_errors_are_printed_and_exit_non_zero(): void
     {
         Mail::shouldReceive('to')->once()->andThrow(
