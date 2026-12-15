@@ -16,15 +16,10 @@ class PlayerWorkflowTest extends TestCase
     use RefreshDatabase;
 
     private User $player;
-
     private User $manager;
-
     private Tournament $alpha;   // ongoing
-
     private Tournament $bravo;   // upcoming
-
     private Tournament $charlie; // completed, player was on a roster
-
     private Tournament $delta;   // completed, player never played
 
     protected function setUp(): void
@@ -49,7 +44,7 @@ class PlayerWorkflowTest extends TestCase
 
     private function team(Tournament $tournament, string $name, string $status = 'draft'): Team
     {
-        $team = new Team;
+        $team = new Team();
         $team->forceFill([
             'tournament_id' => $tournament->id,
             'user_id' => $this->manager->id,
@@ -90,7 +85,7 @@ class PlayerWorkflowTest extends TestCase
 
         $this->asPlayer()->get(route('player.teams.index'))
             ->assertOk()
-            ->assertSee('action="'.route('player.tournaments.select').'"', false)
+            ->assertSee('action="' . route('player.tournaments.select') . '"', false)
             ->assertSee('Alpha League (Ongoing)')
             ->assertSee('Bravo Cup (Upcoming)')
             ->assertSee('Charlie Classic (Completed)')
@@ -109,8 +104,7 @@ class PlayerWorkflowTest extends TestCase
         // Default: the ongoing tournament.
         $this->asPlayer()->get(route('player.teams.index'))
             ->assertOk()
-            ->assertSee('data-tournament-switcher', false)
-            ->assertSee('value="'.$this->alpha->id.'" selected', false)
+            ->assertSee('Viewing: <strong>Alpha League</strong>', false)
             ->assertSee('Alpha Open Team')
             ->assertDontSee('Bravo Open Team');
 
@@ -120,7 +114,7 @@ class PlayerWorkflowTest extends TestCase
             ->assertSessionHas(PlayerTournaments::SESSION_KEY, $this->bravo->id);
 
         $this->asPlayer()->get(route('player.teams.index'))
-            ->assertSee('value="'.$this->bravo->id.'" selected', false)
+            ->assertSee('Viewing: <strong>Bravo Cup</strong>', false)
             ->assertSee('Bravo Open Team')
             ->assertDontSee('Alpha Open Team');
 
@@ -158,22 +152,20 @@ class PlayerWorkflowTest extends TestCase
     |--------------------------------------------------------------------------
     */
 
-    public function test_all_teams_link_goes_to_the_public_page_without_exposing_other_rosters(): void
+    public function test_approved_teams_are_listed_without_exposing_other_rosters(): void
     {
         $approved = $this->team($this->alpha, 'Alpha Approved', 'approved');
-        $this->fillRoster($approved, 2)->each(fn ($p) => $p->forceFill(['name' => 'Secret Roster '.$p->id])->save());
+        $this->fillRoster($approved, 2)->each(fn ($p) => $p->forceFill(['name' => 'Secret Roster ' . $p->id])->save());
 
-        $mine = $this->team($this->alpha, 'Alpha Mine');
-        $mine->players()->attach($this->player->id, ['status' => 'approved']);
+        $draft = $this->team($this->alpha, 'Alpha Draft');
         $this->team($this->bravo, 'Bravo Approved', 'approved');
 
-        // Home links to the public tournament page instead of listing every team.
         $this->asPlayer()->get(route('player.teams.index'))
             ->assertOk()
-            ->assertSee('View all teams')
-            ->assertSee('href="'.route('public.tournament', $this->alpha).'"', false)
-            ->assertDontSee('Alpha Approved')
+            ->assertSee('data-participating-team="' . $approved->id . '"', false)
+            ->assertDontSee('data-participating-team="' . $draft->id . '"', false)
             ->assertDontSee('Bravo Approved')
+            ->assertSee('2 players')
             ->assertDontSee('Secret Roster');
     }
 
@@ -198,14 +190,14 @@ class PlayerWorkflowTest extends TestCase
         $this->asPlayer()->get(route('player.teams.index'))
             ->assertOk()
             ->assertSee('data-my-team', false)
-            ->assertSee('View roster')
+            ->assertSee("You're on this roster", false)
             ->assertSee('Alpha Squad')
             ->assertSee('Tina Teammate')
             ->assertSee('Paolo Player')
             ->assertSee('Mara Manager')
             // Already on a team: no join cards in this tournament.
-            ->assertDontSee('Teams looking for players')
-            ->assertDontSee('action="'.route('player.teams.request', $team).'"', false);
+            ->assertDontSee('Teams Looking for Players')
+            ->assertDontSee('action="' . route('player.teams.request', $team) . '"', false);
     }
 
     public function test_pending_request_is_not_membership(): void
@@ -216,10 +208,10 @@ class PlayerWorkflowTest extends TestCase
         $this->asPlayer()->get(route('player.teams.index'))
             ->assertOk()
             ->assertDontSee('data-my-team', false)
-            ->assertSee("You're not on a team yet", false)
-            ->assertSee('My join requests')
+            ->assertSee('No Team Yet')
+            ->assertSee('Join Requests')
             ->assertSee('Waiting for the manager to review your request.')
-            ->assertSee('Teams looking for players');
+            ->assertSee('Teams Looking for Players');
     }
 
     public function test_rejected_request_shows_status_and_try_again(): void
@@ -253,8 +245,8 @@ class PlayerWorkflowTest extends TestCase
         $this->select($this->bravo);
 
         $this->asPlayer()->get(route('player.teams.index'))
-            ->assertSee("You're not on a team yet", false)
-            ->assertSee('action="'.route('player.teams.request', $bravoTeam).'"', false);
+            ->assertSee('No Team Yet')
+            ->assertSee('action="' . route('player.teams.request', $bravoTeam) . '"', false);
 
         $this->asPlayer()->post(route('player.teams.request', $bravoTeam))->assertSessionHas('success');
     }
@@ -272,7 +264,7 @@ class PlayerWorkflowTest extends TestCase
             ->assertSee('Charlie Classic is completed — shown read-only for your history.')
             ->assertSee('data-my-team', false)
             ->assertSee('Charlie Champs')
-            ->assertDontSee('Teams looking for players')
+            ->assertDontSee('Teams Looking for Players')
             ->assertDontSee('Request to Join');
     }
 
@@ -336,9 +328,9 @@ class PlayerWorkflowTest extends TestCase
     {
         $this->asPlayer()->get(route('player.teams.index'))
             ->assertOk()
-            ->assertSee('href="'.route('player.teams.index').'"', false)
-            ->assertSee('href="'.route('player.schedule').'"', false)
-            ->assertDontSee('href="'.route('tournaments.index').'"', false);
+            ->assertSee('href="' . route('player.teams.index') . '"', false)
+            ->assertSee('href="' . route('player.schedule') . '"', false)
+            ->assertDontSee('href="' . route('tournaments.index') . '"', false);
     }
 
     public function test_no_open_tournaments_renders_gracefully(): void
@@ -350,63 +342,5 @@ class PlayerWorkflowTest extends TestCase
             ->assertSee('No tournaments are open right now.');
 
         $this->asPlayer()->get(route('player.schedule'))->assertOk();
-    }
-
-    public function test_empty_sections_are_hidden(): void
-    {
-        // On a team, with no requests and no games: only the next-game and team cards.
-        $mine = $this->team($this->alpha, 'Alpha Mine', 'approved');
-        $mine->players()->attach($this->player->id, ['status' => 'approved']);
-
-        $home = $this->asPlayer()->get(route('player.teams.index'))->assertOk();
-        $home->assertSee('No games scheduled yet')
-            ->assertDontSee('data-join-requests', false)
-            ->assertDontSee('id="find-team"', false)
-            ->assertDontSee('data-player-empty', false)
-            ->assertDontSee('data-player-notice', false)
-            ->assertDontSee('stat-card', false)
-            ->assertDontSee('empty-state', false)
-            ->assertDontSee('Map preview unavailable');
-
-        $schedule = $this->asPlayer()->get(route('player.schedule'))->assertOk();
-        $this->assertSame(1, substr_count($schedule->getContent(), 'No games scheduled yet'));
-        $schedule->assertDontSee('data-my-games', false)->assertDontSee('empty-state', false);
-
-        // No team and no team taking players: one card, no join list.
-        $mine->players()->detach($this->player->id);
-        $this->asPlayer()->get(route('player.teams.index'))
-            ->assertSee('data-player-empty', false)
-            ->assertSee('No teams in Alpha League are taking players yet.')
-            ->assertDontSee('Find a team to join')
-            ->assertDontSee('id="find-team"', false)
-            ->assertDontSee('data-join-requests', false);
-    }
-
-    public function test_pending_request_shows_a_notice_at_the_top(): void
-    {
-        $team = $this->team($this->alpha, 'Pending Panthers');
-        $this->asPlayer()->post(route('player.teams.request', $team))->assertSessionHas('success');
-
-        $this->asPlayer()->get(route('player.teams.index'))
-            ->assertSeeInOrder([
-                'data-player-notice',
-                'Your request to join Pending Panthers is waiting for the manager.',
-                'data-player-empty',
-                'Find a team to join',
-                'My join requests',
-                'id="find-team"',
-            ], false);
-    }
-
-    public function test_home_menu_item_is_active_and_old_url_still_works(): void
-    {
-        $this->assertSame(url('/player/teams'), route('player.teams.index'));
-
-        $this->asPlayer()->get('/player/teams')
-            ->assertOk()
-            ->assertSee('<title>Home', false)
-            ->assertSee('aria-current="page"', false)
-            ->assertSeeInOrder(['aria-current="page"', 'fa-house', 'Home'], false)
-            ->assertDontSee('My Team');
     }
 }

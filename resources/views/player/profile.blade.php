@@ -8,7 +8,7 @@
         icon="fa-id-card"
         title="My"
         highlight="Profile"
-        description="Birthdate is only used for age checks and never shown."
+        description="Your birthdate is used only to check tournament age requirements. It is never shown publicly."
     />
 
     <div class="page-body">

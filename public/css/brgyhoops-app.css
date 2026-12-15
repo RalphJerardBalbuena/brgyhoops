@@ -1862,37 +1862,3 @@ textarea {
     .my-tournament .details-3 { grid-template-columns: minmax(0, 1fr); }
     .venue-map-body .button { width: 100%; min-height: 44px; justify-content: center; }
 }
-
-/* Player Home & Schedule (compact, phone-first) */
-
-.player-home { padding-top: 22px; }
-.player-home-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
-.player-home-title { margin: 0; font-size: 26px; }
-.player-switcher { display: flex; gap: 8px; align-items: center; flex: 1 1 240px; max-width: 420px; }
-.player-switcher select { flex: 1; min-width: 0; }
-.player-notice { margin: 0 0 10px; padding: 9px 12px; line-height: 1.45; }
-.player-home .card + .card { margin-top: 14px; }
-.player-next-when { margin: 4px 0 2px; font-weight: 700; }
-.player-next-game .button-block { margin-top: 12px; }
-.player-summary-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding-bottom: 12px; margin-bottom: 12px; border-bottom: 1px solid var(--border, #e6e8ec); }
-.player-details summary { cursor: pointer; font-weight: 700; padding: 6px 0; }
-.player-details .roster-list, .player-details .list { margin-top: 8px; }
-.player-links { display: flex; flex-wrap: wrap; gap: 18px; margin-top: 10px; }
-.player-section { margin-top: 22px; padding: 0; }
-.player-section-title { font-size: 18px; margin: 0 0 10px; }
-.player-empty-line { margin: 0; color: #5b6170; }
-.player-team-card .card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
-.player-team-grid { gap: 12px; }
-.player-game-cards { display: grid; gap: 10px; }
-.player-game-card { padding: 12px 14px; }
-.player-game-top, .player-game-venue { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
-.player-game-teams { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; margin: 8px 0; font-weight: 700; }
-.player-game-teams .team-name:last-child { text-align: right; }
-.player-standings th, .player-standings td { padding: 8px 10px; }
-.only-mobile { display: none; }
-
-@media (max-width: 760px) {
-    .only-mobile { display: grid; }
-    .only-desktop { display: none; }
-    .player-home-title { font-size: 22px; }
-}

@@ -110,23 +110,19 @@ class DirectionsAndPlayerTournamentsTest extends TestCase
             'status' => 'scheduled',
         ]);
 
-        // Home opens on the tournament being played now, with the next game first.
         $response = $this->actingAs($player)->get(route('player.teams.index'))->assertOk();
 
-        $response->assertSee('data-next-game-card', false)
-            ->assertSeeInOrder(['Next game', 'vs Rival Hoopers', now()->addDays(2)->format('D, M d'), '05:30 PM', 'Get Directions', 'Ongoing League', 'Playing now', 'Bato Ballers'])
-            ->assertSee('href="'.e(GoogleMaps::directionsUrl(Barangays::mapQuery('Bato'))).'"', false);
+        $response->assertSee('data-my-tournaments', false)
+            ->assertSeeInOrder(['Playing now', 'Ongoing League', 'vs Rival Hoopers', now()->addDays(2)->format('M d, Y'), '05:30 PM',
+                'Coming up', 'Upcoming Cup', 'No games scheduled yet', 'Venue to be announced.'])
+            ->assertSee('href="'.e(GoogleMaps::directionsUrl(Barangays::mapQuery('Bato'))).'"', false)
+            ->assertDontSee('data-my-tournaments-empty', false);
 
-        // Finished and not-yet-approved tournaments never show on Home.
-        preg_match('#<section[^>]*data-my-team.*?</section>#s', $response->getContent(), $section);
+        // Only inside My Tournaments (the tournament switcher lists every tournament).
+        preg_match('#<section[^>]*data-my-tournaments.*?</section>#s', $response->getContent(), $section);
         $this->assertStringNotContainsString('Finished Classic', $section[0]);
         $this->assertStringNotContainsString('Pending Open', $section[0]);
-
-        // Switching to the upcoming tournament: no games yet, so its dates instead.
-        $this->actingAs($player)->post(route('player.tournaments.select'), ['tournament_id' => $upcoming->id]);
-        $this->actingAs($player)->get(route('player.teams.index'))
-            ->assertSeeInOrder(['No games scheduled yet', 'Upcoming Cup runs', 'Coming up', 'Future Five'])
-            ->assertDontSee('data-next-game-directions', false);
+        $this->assertSame(2, substr_count($section[0], 'data-my-tournament='));
     }
 
     public function test_player_without_a_tournament_sees_the_friendly_message(): void
@@ -135,7 +131,7 @@ class DirectionsAndPlayerTournamentsTest extends TestCase
 
         $this->actingAs($player)->get(route('player.teams.index'))
             ->assertOk()
-            ->assertSee('data-player-empty', false)
-            ->assertSee('No tournaments are open right now.');
+            ->assertSee('data-my-tournaments-empty', false)
+            ->assertSee("You're not in any tournament yet.", false);
     }
 }
