@@ -12,7 +12,7 @@
         icon="fa-calendar-days"
         title="Game"
         highlight="Schedule"
-        description="Matchups, dates, venues, and results for the selected tournament."
+        description="{{ $isAdmin ? 'Matchups and results. Enter scores in the Score column: Live shows the running score; Final counts in the standings.' : 'Matchups, dates, venues, and results for the selected tournament.' }}"
     >
         <x-slot:meta>
             <x-tournament-context :tournament="$activeTournament" />
@@ -94,7 +94,7 @@
 
                         <tbody>
                             @foreach ($games as $game)
-                                <tr>
+                                <tr id="game-{{ $game->id }}" @if ($game->status === 'live') data-live-game @endif>
                                     <td>
                                         {{ $game->scheduled_at->format('M d, Y h:i A') }}
                                     </td>
@@ -108,7 +108,31 @@
                                     </td>
 
                                     <td class="num">
-                                        @if ($game->home_score !== null && $game->away_score !== null)
+                                        @if ($isAdmin && $game->status !== 'cancelled')
+                                            @php
+                                                $bag = $errors->getBag('score_'.$game->id);
+                                            @endphp
+                                            <form method="POST" action="{{ route('games.score', $game) }}" class="score-form" data-score-form>
+                                                @csrf
+                                                @method('PATCH')
+                                                <div class="score-inputs">
+                                                    <input type="number" name="home_score" min="0" max="999" inputmode="numeric" value="{{ $bag->any() ? old('home_score') : $game->home_score }}" aria-label="{{ $game->homeTeam->name }} score">
+                                                    <span>–</span>
+                                                    <input type="number" name="away_score" min="0" max="999" inputmode="numeric" value="{{ $bag->any() ? old('away_score') : $game->away_score }}" aria-label="{{ $game->awayTeam->name }} score">
+                                                </div>
+                                                <div class="score-inputs">
+                                                    <select name="status" aria-label="Game status">
+                                                        @foreach (['scheduled' => 'Scheduled', 'live' => 'Live', 'completed' => 'Final'] as $value => $label)
+                                                            <option value="{{ $value }}" @selected(($bag->any() ? old('status') : $game->status) === $value)>{{ $label }}</option>
+                                                        @endforeach
+                                                    </select>
+                                                    <button type="submit" class="button button-dark button-sm" data-loading-text="Saving…">Save</button>
+                                                </div>
+                                                @if ($bag->any())
+                                                    <div class="field-error">{{ $bag->first() }}</div>
+                                                @endif
+                                            </form>
+                                        @elseif ($game->home_score !== null && $game->away_score !== null)
                                             <span class="score">{{ $game->home_score }} - {{ $game->away_score }}</span>
                                         @else
                                             <span class="muted">Not played</span>

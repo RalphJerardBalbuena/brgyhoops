@@ -2,19 +2,24 @@
 
 namespace App\Support;
 
+use App\Models\StandingAdjustment;
+use App\Models\Team;
 use App\Models\Tournament;
+use Illuminate\Support\Collection;
 
 /**
  * Tournament standings, shared by the manager/admin standings page and the
  * player schedule page.
  *
  * Completed games with both scores count: 2 points for a win, 1 for a loss.
+ * Live (in-progress) games do not count until marked completed. Admin
+ * standing adjustments are added on top and flag the row as adjusted.
  * Sorted by points, then wins, then team name.
  */
 class Standings
 {
     /**
-     * @return array<int, array{team: \App\Models\Team, played: int, wins: int, losses: int, points: int}>
+     * @return array<int, array{team: Team, played: int, wins: int, losses: int, points: int, adjusted: bool, adjustments: Collection}>
      */
     public static function forTournament(Tournament $tournament): array
     {
@@ -37,15 +42,17 @@ class Standings
                 'wins' => 0,
                 'losses' => 0,
                 'points' => 0,
+                'adjusted' => false,
+                'adjustments' => collect(),
             ];
         }
 
         foreach ($games as $game) {
-            if (!isset($standings[$game->home_team_id])) {
+            if (! isset($standings[$game->home_team_id])) {
                 continue;
             }
 
-            if (!isset($standings[$game->away_team_id])) {
+            if (! isset($standings[$game->away_team_id])) {
                 continue;
             }
 
@@ -65,6 +72,25 @@ class Standings
                 $standings[$game->home_team_id]['losses']++;
                 $standings[$game->home_team_id]['points'] += 1;
             }
+        }
+
+        // Admin corrections, newest first per team.
+        $adjustments = StandingAdjustment::supported()
+            ? StandingAdjustment::where('tournament_id', $tournament->id)->with(['user', 'team'])->latest('id')->get()
+            : collect();
+
+        foreach ($adjustments as $adjustment) {
+            if (! isset($standings[$adjustment->team_id])) {
+                continue;
+            }
+
+            $row = &$standings[$adjustment->team_id];
+            $row['wins'] += $adjustment->wins;
+            $row['losses'] += $adjustment->losses;
+            $row['points'] += $adjustment->points;
+            $row['adjusted'] = true;
+            $row['adjustments']->push($adjustment);
+            unset($row);
         }
 
         usort($standings, function ($a, $b) {

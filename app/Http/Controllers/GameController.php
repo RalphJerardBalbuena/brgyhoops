@@ -3,7 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Game;
+use App\Models\GameScoreLog;
 use App\Models\Tournament;
+use App\Models\User;
 use App\Notifications\GameDetails;
 use App\Notifications\GameScheduleChanged;
 use App\Notifications\GameScheduled;
@@ -39,8 +41,8 @@ class GameController extends Controller
      */
     private function coordinateAttributes(Request $request, array $validated): array
     {
-        if (!Game::supportsCoordinates()
-            || (!$request->exists('latitude') && !$request->exists('longitude'))) {
+        if (! Game::supportsCoordinates()
+            || (! $request->exists('latitude') && ! $request->exists('longitude'))) {
             return [];
         }
 
@@ -56,7 +58,7 @@ class GameController extends Controller
     /**
      * Managers of the game's home and away teams (freshly loaded).
      *
-     * @return array<int, \App\Models\User|null>
+     * @return array<int, User|null>
      */
     private function teamManagers(Game $game): array
     {
@@ -68,7 +70,7 @@ class GameController extends Controller
     /**
      * Describe schedule-relevant changes made by the last save.
      *
-     * Score-only edits and marking a game completed are results, not
+     * Score-only edits, going live, and marking a game completed are results, not
      * schedule changes, so they produce no description (and no email).
      *
      * @param  array{matchup: string, scheduled_at: ?string, venue: string, status: string}  $previous
@@ -79,19 +81,19 @@ class GameController extends Controller
         $changes = [];
 
         if ($game->wasChanged(['home_team_id', 'away_team_id'])) {
-            $changes[] = "Matchup: {$previous['matchup']} → " . GameDetails::matchup($game);
+            $changes[] = "Matchup: {$previous['matchup']} → ".GameDetails::matchup($game);
         }
 
         if ($game->wasChanged('scheduled_at')) {
-            $changes[] = "Date & time: {$previous['scheduled_at']} → " . $game->scheduled_at?->format('M d, Y h:i A');
+            $changes[] = "Date & time: {$previous['scheduled_at']} → ".$game->scheduled_at?->format('M d, Y h:i A');
         }
 
         if ($game->wasChanged('venue')) {
-            $changes[] = "Venue: {$previous['venue']} → " . ($game->venue ?: 'To be announced');
+            $changes[] = "Venue: {$previous['venue']} → ".($game->venue ?: 'To be announced');
         }
 
-        if ($game->wasChanged('status') && $game->status !== 'completed') {
-            $changes[] = 'Status: ' . ucfirst($previous['status']) . ' → ' . ucfirst($game->status);
+        if ($game->wasChanged('status') && ! in_array($game->status, ['completed', 'live'], true)) {
+            $changes[] = 'Status: '.ucfirst($previous['status']).' → '.ucfirst($game->status);
         }
 
         return $changes;
@@ -106,7 +108,7 @@ class GameController extends Controller
 
         $activeTournamentId = session('active_tournament_id');
 
-        if (!$activeTournamentId) {
+        if (! $activeTournamentId) {
             return null;
         }
 
@@ -137,7 +139,7 @@ class GameController extends Controller
             // Optional exact map pin: both values or neither.
             'latitude' => ['nullable', 'numeric', 'between:-90,90', 'required_with:longitude'],
             'longitude' => ['nullable', 'numeric', 'between:-180,180', 'required_with:latitude'],
-            'status' => 'required|in:scheduled,completed,cancelled',
+            'status' => ['required', Rule::in(Game::STATUSES)],
         ];
 
         if ($creating) {
@@ -169,7 +171,7 @@ class GameController extends Controller
                     ->whereKey($request->input($field))
                     ->first();
 
-                if (!$team) {
+                if (! $team) {
                     $validator->errors()->add(
                         $field,
                         "The {$label} team must belong to {$activeTournament->name}."
@@ -180,17 +182,17 @@ class GameController extends Controller
 
                 $alreadyInGame = in_array((int) $team->id, $existingTeamIds, true);
 
-                if ($team->application_status !== 'approved' && !$alreadyInGame) {
+                if ($team->application_status !== 'approved' && ! $alreadyInGame) {
                     $validator->errors()->add(
                         $field,
                         "The {$label} team ({$team->name}) must be approved by an admin before it can be scheduled."
                     );
-                } elseif (!$alreadyInGame && RosterRules::reviewProblems($team) !== []) {
+                } elseif (! $alreadyInGame && RosterRules::reviewProblems($team) !== []) {
                     // An approved team whose roster fell out of compliance after
                     // an admin rejected players needs review first (S4.7).
                     $validator->errors()->add(
                         $field,
-                        "The {$label} team ({$team->name}) needs admin review: " . implode(' ', RosterRules::reviewProblems($team))
+                        "The {$label} team ({$team->name}) needs admin review: ".implode(' ', RosterRules::reviewProblems($team))
                     );
                 }
             }
@@ -206,7 +208,7 @@ class GameController extends Controller
     {
         $activeTournament = $this->getActiveTournament();
 
-        if (!$activeTournament) {
+        if (! $activeTournament) {
             session()->forget('active_tournament_id');
 
             return redirect()->route('tournaments.index');
@@ -229,7 +231,7 @@ class GameController extends Controller
 
         $activeTournament = $this->getActiveTournament();
 
-        if (!$activeTournament) {
+        if (! $activeTournament) {
             session()->forget('active_tournament_id');
 
             return redirect()->route('tournaments.index');
@@ -255,7 +257,7 @@ class GameController extends Controller
 
         $activeTournament = $this->getActiveTournament();
 
-        if (!$activeTournament) {
+        if (! $activeTournament) {
             session()->forget('active_tournament_id');
 
             return redirect()->route('tournaments.index');
@@ -282,6 +284,10 @@ class GameController extends Controller
             'status' => $validated['status'],
         ], $this->coordinateAttributes($request, $validated)));
 
+        if ($game->home_score !== null || $game->away_score !== null || $game->status !== 'scheduled') {
+            GameScoreLog::record($game, ['home_score' => null, 'away_score' => null, 'status' => null], auth()->user());
+        }
+
         // Only announce upcoming games; entering a past result is not a schedule.
         if ($game->status === 'scheduled') {
             SafeNotifier::send($this->teamManagers($game), new GameScheduled($game));
@@ -301,7 +307,7 @@ class GameController extends Controller
 
         $activeTournament = $this->getActiveTournament();
 
-        if (!$activeTournament) {
+        if (! $activeTournament) {
             session()->forget('active_tournament_id');
 
             return redirect()->route('tournaments.index');
@@ -335,7 +341,7 @@ class GameController extends Controller
 
         $activeTournament = $this->getActiveTournament();
 
-        if (!$activeTournament) {
+        if (! $activeTournament) {
             session()->forget('active_tournament_id');
 
             return redirect()->route('tournaments.index');
@@ -364,6 +370,7 @@ class GameController extends Controller
             'venue' => $game->venue ?: 'To be announced',
             'status' => $game->status,
         ];
+        $beforeScore = $game->only(['home_score', 'away_score', 'status']);
 
         $game->update(array_merge([
             'home_team_id' => $validated['home_team_id'],
@@ -374,6 +381,8 @@ class GameController extends Controller
             'venue' => $validated['venue'] ?? null,
             'status' => $validated['status'],
         ], $this->coordinateAttributes($request, $validated)));
+
+        GameScoreLog::record($game, $beforeScore, auth()->user());
 
         // Reload team relations first so the new matchup is described correctly.
         $currentManagers = $this->teamManagers($game);
@@ -392,6 +401,57 @@ class GameController extends Controller
     }
 
     /**
+     * Quick score/result entry from the schedule page (admins only).
+     *
+     * Live games show their running score; only completed games count in
+     * the standings, which are always recalculated from game results.
+     */
+    public function score(Request $request, Game $game)
+    {
+        $this->authorizeAdmin();
+
+        $activeTournament = $this->getActiveTournament();
+
+        if (! $activeTournament) {
+            session()->forget('active_tournament_id');
+
+            return redirect()->route('tournaments.index');
+        }
+
+        abort_unless($game->tournament_id === $activeTournament->id, 403);
+
+        $errorBag = 'score_'.$game->id;
+        $validated = $request->validateWithBag($errorBag, [
+            'home_score' => 'nullable|integer|min:0|max:999|required_if:status,completed',
+            'away_score' => 'nullable|integer|min:0|max:999|required_if:status,completed',
+            'status' => ['required', Rule::in(['scheduled', 'live', 'completed'])],
+        ], [
+            'home_score.required_if' => 'Enter both scores to mark the game completed.',
+            'away_score.required_if' => 'Enter both scores to mark the game completed.',
+        ]);
+
+        if ($validated['status'] === 'completed' && (int) $validated['home_score'] === (int) $validated['away_score']) {
+            return back()->withErrors(['home_score' => 'A completed game needs a winner: the scores cannot be tied.'], $errorBag)->withInput();
+        }
+
+        $before = $game->only(['home_score', 'away_score', 'status']);
+
+        $game->update([
+            'home_score' => $validated['home_score'] ?? null,
+            'away_score' => $validated['away_score'] ?? null,
+            'status' => $validated['status'],
+        ]);
+
+        GameScoreLog::record($game, $before, $request->user());
+
+        $game->loadMissing(['homeTeam', 'awayTeam']);
+
+        return redirect()
+            ->to(route('games.index').'#game-'.$game->id)
+            ->with('success', "Score saved: {$game->homeTeam->name} {$game->home_score}–{$game->away_score} {$game->awayTeam->name} (".ucfirst($game->status).').');
+    }
+
+    /**
      * Delete a scheduled game.
      */
     public function destroy(Game $game)
@@ -400,7 +460,7 @@ class GameController extends Controller
 
         $activeTournament = $this->getActiveTournament();
 
-        if (!$activeTournament) {
+        if (! $activeTournament) {
             session()->forget('active_tournament_id');
 
             return redirect()->route('tournaments.index');

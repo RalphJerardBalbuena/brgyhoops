@@ -131,6 +131,10 @@
                 Scheduled
             </option>
 
+            <option value="live" {{ $currentStatus === 'live' ? 'selected' : '' }}>
+                Live (in progress)
+            </option>
+
             <option value="completed" {{ $currentStatus === 'completed' ? 'selected' : '' }}>
                 Completed
             </option>

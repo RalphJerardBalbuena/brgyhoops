@@ -162,6 +162,14 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::delete('/games/{game}', [GameController::class, 'destroy'])
         ->name('games.destroy');
 
+    // Quick score/result entry (live or final) from the schedule page.
+    Route::patch('/games/{game}/score', [GameController::class, 'score'])
+        ->name('games.score');
+
+    // Manual standings correction with a required reason.
+    Route::post('/standings/teams/{team}/adjustments', [StandingController::class, 'adjust'])
+        ->name('standings.teams.adjust');
+
     // Official elimination (releases the manager from the overlap rule)
     Route::patch('/standings/teams/{team}/eliminate', [StandingController::class, 'eliminate'])
         ->name('standings.teams.eliminate');

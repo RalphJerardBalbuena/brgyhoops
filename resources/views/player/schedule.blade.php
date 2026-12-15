@@ -143,7 +143,7 @@
                                     @foreach ($standings as $index => $standing)
                                         <tr @if ($myTeamId === $standing['team']->id) data-my-standing style="background: var(--red-soft);" @endif>
                                             <td class="num"><span class="rank">{{ $index + 1 }}</span></td>
-                                            <td class="team-name">{{ $standing['team']->name }}</td>
+                                            <td class="team-name">{{ $standing['team']->name }}@if ($standing['adjusted'] ?? false) <span class="badge badge-pending">Adjusted</span>@endif</td>
                                             <td class="num">{{ $standing['played'] }}</td>
                                             <td class="num">{{ $standing['wins'] }}</td>
                                             <td class="num">{{ $standing['losses'] }}</td>

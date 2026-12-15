@@ -373,7 +373,7 @@
                                     @foreach ($standings as $index => $row)
                                         <tr>
                                             <td>{{ $index + 1 }}</td>
-                                            <td>{{ $row['team']->name }}</td>
+                                            <td>{{ $row['team']->name }}@if ($row['adjusted'] ?? false) <span class="badge badge-pending">Adjusted</span>@endif</td>
                                             <td>{{ $row['played'] }}</td>
                                             <td>{{ $row['wins'] }}</td>
                                             <td>{{ $row['losses'] }}</td>

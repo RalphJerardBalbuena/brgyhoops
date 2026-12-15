@@ -11,6 +11,9 @@ use Illuminate\Support\Facades\Schema;
 
 class Game extends Model
 {
+    /** live = in progress: its running score shows, but only completed games count in standings. */
+    public const STATUSES = ['scheduled', 'live', 'completed', 'cancelled'];
+
     protected $fillable = [
         'tournament_id',
         'home_team_id',
