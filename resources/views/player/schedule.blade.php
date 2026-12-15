@@ -92,7 +92,7 @@
                                             </td>
                                             <td>
                                                 {{ $game->venue ?: 'TBA' }}
-                                                @if ($directions = $game->coordinateDirectionsUrl() ?? \App\Support\GoogleMaps::directionsUrl($game->venue))
+                                                @if ($directions = $game->directionsUrl())
                                                     <br>
                                                     <a href="{{ $directions }}" class="card-link" target="_blank" rel="noopener noreferrer">
                                                         <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i>

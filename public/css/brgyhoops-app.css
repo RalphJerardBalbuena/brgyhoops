@@ -1853,3 +1853,12 @@ textarea {
     .card-footer form .button { width: 100%; min-height: 44px; justify-content: center; }
     .card-footer .inline-form { display: flex; width: 100%; }
 }
+
+/* Player: My Tournaments */
+.my-tournament { margin-bottom: 18px; }
+.my-tournament .venue-map { margin-top: 16px; box-shadow: none; }
+
+@media (max-width: 760px) {
+    .my-tournament .details-3 { grid-template-columns: minmax(0, 1fr); }
+    .venue-map-body .button { width: 100%; min-height: 44px; justify-content: center; }
+}

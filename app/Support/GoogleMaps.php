@@ -51,7 +51,7 @@ class GoogleMaps
             return null;
         }
 
-        return 'https://www.google.com/maps/embed/v1/place?' . http_build_query([
+        return 'https://www.google.com/maps/embed/v1/place?'.http_build_query([
             'key' => $key,
             'q' => $venue,
         ], '', '&', PHP_QUERY_RFC3986);
@@ -85,27 +85,33 @@ class GoogleMaps
      */
     public static function coordinateDirectionsUrl(mixed $latitude, mixed $longitude): ?string
     {
-        if (!self::validCoordinates($latitude, $longitude)) {
+        if (! self::validCoordinates($latitude, $longitude)) {
             return null;
         }
 
         return 'https://www.google.com/maps/dir/?api=1&destination='
-            . self::formatCoordinate((float) $latitude) . ','
-            . self::formatCoordinate((float) $longitude);
+            .self::formatCoordinate((float) $latitude).','
+            .self::formatCoordinate((float) $longitude);
     }
 
     /**
-     * Google Maps directions link for the venue (no API key needed).
+     * Google Maps directions link (no API key needed): to the exact
+     * coordinates when valid, otherwise to the venue text, otherwise null.
+     * Opened in a new tab, it starts the Google Maps app on phones.
      */
-    public static function directionsUrl(?string $venue): ?string
+    public static function directionsUrl(?string $venue, mixed $latitude = null, mixed $longitude = null): ?string
     {
+        if ($coordinates = self::coordinateDirectionsUrl($latitude, $longitude)) {
+            return $coordinates;
+        }
+
         $venue = self::usableVenue($venue);
 
         if ($venue === null) {
             return null;
         }
 
-        return 'https://www.google.com/maps/dir/?' . http_build_query([
+        return 'https://www.google.com/maps/dir/?'.http_build_query([
             'api' => 1,
             'destination' => $venue,
         ], '', '&', PHP_QUERY_RFC3986);

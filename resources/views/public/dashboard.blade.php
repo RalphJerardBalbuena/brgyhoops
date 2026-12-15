@@ -273,7 +273,7 @@
                                 @if ($game->hasCoordinates())
                                     {{-- Exact pin: compact map + directions to the coordinates --}}
                                     <x-game-location-map :game="$game" />
-                                @elseif ($gameDirections = \App\Support\GoogleMaps::directionsUrl($game->venue))
+                                @elseif ($gameDirections = $game->directionsUrl())
                                     <div class="card-footer">
                                         <a href="{{ $gameDirections }}" class="card-link" target="_blank" rel="noopener noreferrer">
                                             <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i>

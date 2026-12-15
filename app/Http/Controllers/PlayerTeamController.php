@@ -8,9 +8,9 @@ use App\Notifications\PlayerJoinRequestReviewed;
 use App\Notifications\PlayerJoinRequestSubmitted;
 use App\Support\PlayerTournaments;
 use App\Support\RosterRules;
-use App\Support\TournamentApplications;
-use App\Support\Standings;
 use App\Support\SafeNotifier;
+use App\Support\Standings;
+use App\Support\TournamentApplications;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -46,7 +46,7 @@ class PlayerTeamController extends Controller
         // Teams whose roster can still change (draft/rejected) accept requests,
         // as do submitted teams inside their replacement window (S4.8; the
         // join itself rechecks every rule).
-        $teams = $activeTournament && !$readOnly && !$myTeam
+        $teams = $activeTournament && ! $readOnly && ! $myTeam
             ? $activeTournament->teams()
                 ->with('manager')
                 ->where(fn ($query) => TournamentApplications::scopeOpenToPlayers($query))
@@ -77,7 +77,11 @@ class PlayerTeamController extends Controller
                 ->get()
             : collect();
 
+        // Ongoing and upcoming tournaments the player is playing in, with venue and next game.
+        $myTournaments = PlayerTournaments::myTournaments($user);
+
         return view('player.teams', compact(
+            'myTournaments',
             'tournaments',
             'activeTournament',
             'readOnly',
@@ -111,7 +115,7 @@ class PlayerTeamController extends Controller
 
         return redirect()
             ->route($target)
-            ->with('success', 'Now viewing ' . $tournament->name . '.');
+            ->with('success', 'Now viewing '.$tournament->name.'.');
     }
 
     /**
@@ -142,7 +146,7 @@ class PlayerTeamController extends Controller
 
         abort_unless($user && $user->role === 'player', 403);
 
-        if (!$team->tournament || !$team->tournament->isManageable()) {
+        if (! $team->tournament || ! $team->tournament->isManageable()) {
             return back()->with('error', 'This tournament is not accepting team requests.');
         }
 
@@ -162,7 +166,7 @@ class PlayerTeamController extends Controller
 
         // Teams whose manager has not applied (or was rejected) are not open
         // to players, even by a direct request (finding #5).
-        if (!TournamentApplications::teamIsOpenToPlayers($team)) {
+        if (! TournamentApplications::teamIsOpenToPlayers($team)) {
             return back()->with('error', 'This team is not accepting players yet.');
         }
 
@@ -231,11 +235,11 @@ class PlayerTeamController extends Controller
                 ->wherePivot('status', 'pending')
                 ->first();
 
-            if (!$player) {
+            if (! $player) {
                 return ['error' => 'Pending player request not found.'];
             }
 
-            if (!TournamentApplications::teamIsOpenToPlayers($lockedTeam)) {
+            if (! TournamentApplications::teamIsOpenToPlayers($lockedTeam)) {
                 return ['error' => 'This team cannot take players until your tournament application is pending or approved.'];
             }
 
@@ -246,7 +250,7 @@ class PlayerTeamController extends Controller
             $pivot = ['status' => 'approved', 'updated_at' => now()];
 
             // Approved through the replacement window: uses one slot (S4.8).
-            if (!RosterRules::rosterIsEditable($lockedTeam)) {
+            if (! RosterRules::rosterIsEditable($lockedTeam)) {
                 $pivot['is_replacement'] = true;
             }
 
@@ -263,7 +267,7 @@ class PlayerTeamController extends Controller
 
         SafeNotifier::send($player, new PlayerJoinRequestReviewed($team, 'approved'));
 
-        return back()->with('success', $player->name . ' has been approved.');
+        return back()->with('success', $player->name.' has been approved.');
     }
 
     public function reject(Team $team, $playerId)
@@ -279,7 +283,7 @@ class PlayerTeamController extends Controller
             ->wherePivot('status', 'pending')
             ->first();
 
-        if (!$player) {
+        if (! $player) {
             return back()->with('error', 'Pending player request not found.');
         }
 
@@ -291,6 +295,6 @@ class PlayerTeamController extends Controller
 
         SafeNotifier::send($player, new PlayerJoinRequestReviewed($team, 'rejected'));
 
-        return back()->with('success', $player->name . '\'s request has been rejected.');
+        return back()->with('success', $player->name.'\'s request has been rejected.');
     }
 }

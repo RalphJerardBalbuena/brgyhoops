@@ -2,9 +2,11 @@
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Model;
+use App\Support\Brackets;
 use App\Support\GoogleMaps;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
 
 class Game extends Model
@@ -31,8 +33,8 @@ class Game extends Model
     protected static function booted(): void
     {
         // S4.9: link games to their bracket fixture and advance winners.
-        static::saved(fn (Game $game) => \App\Support\Brackets::gameSaved($game));
-        static::deleted(fn (Game $game) => \App\Support\Brackets::gameDeleted($game));
+        static::saved(fn (Game $game) => Brackets::gameSaved($game));
+        static::deleted(fn (Game $game) => Brackets::gameDeleted($game));
     }
 
     public function bracketMatch(): BelongsTo
@@ -63,6 +65,40 @@ class Game extends Model
     public function coordinateDirectionsUrl(): ?string
     {
         return GoogleMaps::coordinateDirectionsUrl($this->latitude, $this->longitude);
+    }
+
+    /**
+     * The next scheduled, future games involving any of the given teams in
+     * a tournament (manager dashboard and player My Tournaments).
+     *
+     * @param  iterable<int>  $teamIds
+     * @return Collection<int, self>
+     */
+    public static function upcomingForTeams(int $tournamentId, iterable $teamIds, int $limit = 3): Collection
+    {
+        $teamIds = collect($teamIds)->filter()->values();
+
+        if ($teamIds->isEmpty()) {
+            return collect();
+        }
+
+        return self::query()
+            ->where('tournament_id', $tournamentId)
+            ->where('status', 'scheduled')
+            ->where('scheduled_at', '>=', now())
+            ->where(fn ($query) => $query->whereIn('home_team_id', $teamIds)->orWhereIn('away_team_id', $teamIds))
+            ->with(['homeTeam', 'awayTeam'])
+            ->orderBy('scheduled_at')
+            ->limit($limit)
+            ->get();
+    }
+
+    /**
+     * Directions to the exact pin, else to the venue text (null without either).
+     */
+    public function directionsUrl(): ?string
+    {
+        return GoogleMaps::directionsUrl($this->venue, $this->latitude, $this->longitude);
     }
 
     public function tournament(): BelongsTo

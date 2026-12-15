@@ -80,15 +80,7 @@ class TournamentController extends Controller
 
         // The next 3 scheduled games involving the manager's teams.
         $teamIds = $teams->pluck('id');
-        $upcomingGames = $teamIds->isEmpty() ? collect() : Game::query()
-            ->where('tournament_id', $activeTournament->id)
-            ->where('status', 'scheduled')
-            ->where('scheduled_at', '>=', now())
-            ->where(fn ($query) => $query->whereIn('home_team_id', $teamIds)->orWhereIn('away_team_id', $teamIds))
-            ->with(['homeTeam', 'awayTeam'])
-            ->orderBy('scheduled_at')
-            ->limit(3)
-            ->get();
+        $upcomingGames = Game::upcomingForTeams($activeTournament->id, $teamIds);
 
         // General announcements plus those for the active tournament.
         $announcements = self::publishedAnnouncements($activeTournament->id);

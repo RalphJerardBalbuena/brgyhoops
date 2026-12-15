@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\Game;
 use App\Models\Team;
 use App\Models\Tournament;
 use App\Models\User;
@@ -29,6 +30,30 @@ class PlayerTournaments
      *
      * @return Collection<int, Tournament>
      */
+    /**
+     * The player's ongoing and upcoming tournaments: teams where the player
+     * is an approved member and the team itself is approved. Each entry has
+     * the team, its tournament and the team's next game (or null).
+     *
+     * @return Collection<int, array{team: Team, tournament: Tournament, nextGame: ?Game}>
+     */
+    public static function myTournaments(User $player): Collection
+    {
+        return Team::query()
+            ->where('application_status', 'approved')
+            ->whereHas('players', fn ($query) => $query->whereKey($player->id)->where('player_team.status', 'approved'))
+            ->with('tournament')
+            ->get()
+            ->filter(fn (Team $team) => in_array($team->tournament?->status, ['ongoing', 'upcoming'], true))
+            ->sortBy(fn (Team $team) => [$team->tournament->status === 'ongoing' ? 0 : 1, (string) $team->tournament->start_date])
+            ->map(fn (Team $team) => [
+                'team' => $team,
+                'tournament' => $team->tournament,
+                'nextGame' => Game::upcomingForTeams($team->tournament_id, [$team->id], 1)->first(),
+            ])
+            ->values();
+    }
+
     public static function selectable(User $player): Collection
     {
         $memberTournamentIds = self::membershipTeams($player)->pluck('tournament_id');
@@ -80,7 +105,7 @@ class PlayerTournaments
      */
     public static function isReadOnly(Tournament $tournament): bool
     {
-        return !in_array($tournament->status, self::OPEN_STATUSES, true);
+        return ! in_array($tournament->status, self::OPEN_STATUSES, true);
     }
 
     /**

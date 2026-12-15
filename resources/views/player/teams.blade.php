@@ -36,6 +36,8 @@
         <div class="container">
             @include('partials.flash')
 
+            @include('player._my-tournaments', ['myTournaments' => $myTournaments])
+
             <section class="page-section">
                 @include('player._tournament-switcher')
             </section>
