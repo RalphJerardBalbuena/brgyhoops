@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Support\Barangays;
+use App\Support\GoogleMaps;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 
@@ -75,6 +78,8 @@ class Tournament extends Model
         'name',
         'type',
         'venue',
+        'venue_lat',
+        'venue_lng',
         'prize_pool',
         'tournament_format',
         'finals_format',
@@ -119,6 +124,37 @@ class Tournament extends Model
     }
 
     /**
+     * Whether the venue pin columns exist (their migration has run).
+     */
+    public static function supportsVenuePin(): bool
+    {
+        return Schema::hasColumn('tournaments', 'venue_lat');
+    }
+
+    public function hasVenuePin(): bool
+    {
+        return GoogleMaps::validCoordinates($this->venue_lat ?? null, $this->venue_lng ?? null);
+    }
+
+    /**
+     * The pin as "lat, lng" for the admin form, or null.
+     */
+    public function venuePinText(): ?string
+    {
+        return $this->hasVenuePin()
+            ? GoogleMaps::formatCoordinate((float) $this->venue_lat).', '.GoogleMaps::formatCoordinate((float) $this->venue_lng)
+            : null;
+    }
+
+    /**
+     * Directions to the court pin when set, else to the venue name, else null.
+     */
+    public function venueDirectionsUrl(): ?string
+    {
+        return GoogleMaps::directionsUrl(Barangays::mapQuery($this->venue), $this->venue_lat ?? null, $this->venue_lng ?? null);
+    }
+
+    /**
      * Whether the tournaments.venue column exists (its migration has run).
      */
     public static function supportsVenue(): bool
@@ -141,7 +177,7 @@ class Tournament extends Model
     {
         $amount = $this->getAttributes()['prize_pool'] ?? null;
 
-        return $amount === null ? null : '₱' . number_format((float) $amount, 2);
+        return $amount === null ? null : '₱'.number_format((float) $amount, 2);
     }
 
     /**
@@ -190,12 +226,12 @@ class Tournament extends Model
      */
     public function formattedEntryFee(): ?string
     {
-        if (!array_key_exists('entry_fee', $this->getAttributes())) {
+        if (! array_key_exists('entry_fee', $this->getAttributes())) {
             return null;
         }
 
         return $this->requiresPayment()
-            ? '₱' . number_format((float) $this->getAttributes()['entry_fee'], 2)
+            ? '₱'.number_format((float) $this->getAttributes()['entry_fee'], 2)
             : 'Free';
     }
 
@@ -248,7 +284,7 @@ class Tournament extends Model
      */
     public function ageEligibilityProblem(User $player): ?string
     {
-        if (!$this->hasAgeLimit()) {
+        if (! $this->hasAgeLimit()) {
             return null;
         }
 
@@ -412,7 +448,7 @@ class Tournament extends Model
     /**
      * The saved bracket / fixtures (S4.9), if generated.
      */
-    public function bracket(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function bracket(): HasOne
     {
         return $this->hasOne(Bracket::class);
     }

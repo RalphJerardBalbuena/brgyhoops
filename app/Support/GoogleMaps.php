@@ -68,6 +68,50 @@ class GoogleMaps
             && (float) $longitude >= -180 && (float) $longitude <= 180;
     }
 
+    public const SHORT_LINK_ERROR = 'Short maps.app.goo.gl links cannot be read. Open the link, then copy the full URL from the browser\'s address bar, or long-press the court in Google Maps and copy the coordinates.';
+
+    public const PIN_ERROR = 'Could not read a location from the map pin. Paste a Google Maps link that contains the coordinates, or type them as "latitude, longitude" (for example 11.2041, 124.8504).';
+
+    /**
+     * Coordinates from a pasted map pin: "lat, lng", or a Google Maps URL
+     * with !3dLAT!4dLNG (exact place pin), @lat,lng, ?q=/query=/ll=/
+     * destination=lat,lng, or /search/ or /place/ lat,lng. Null when none can
+     * be read or they are out of range. Short links are not fetched.
+     *
+     * @return array{0: float, 1: float}|null
+     */
+    public static function parsePin(?string $input): ?array
+    {
+        $input = trim((string) $input);
+
+        if ($input === '') {
+            return null;
+        }
+
+        $number = '(-?\d{1,3}(?:\.\d+)?)';
+        $decoded = urldecode($input);
+        $patterns = [
+            '/^'.$number.'\s*,\s*'.$number.'$/',
+            '/!3d'.$number.'!4d'.$number.'/',
+            '/[?&](?:q|query|ll|destination|center|daddr)=(?:loc:)?'.$number.'\s*,\s*'.$number.'/',
+            '/\/(?:search|place|dir\/[^\/]*)\/'.$number.'\s*,\s*\+?'.$number.'/',
+            '/@'.$number.','.$number.'/',
+        ];
+
+        foreach ($patterns as $pattern) {
+            if (preg_match($pattern, $decoded, $match) && self::validCoordinates($match[1], $match[2])) {
+                return [(float) $match[1], (float) $match[2]];
+            }
+        }
+
+        return null;
+    }
+
+    public static function isShortLink(?string $input): bool
+    {
+        return (bool) preg_match('#^(https?://)?(maps\.app\.goo\.gl|goo\.gl/maps)/#i', trim((string) $input));
+    }
+
     /**
      * Plain decimal string for a coordinate (max 7 places, no trailing zeros,
      * never scientific notation).

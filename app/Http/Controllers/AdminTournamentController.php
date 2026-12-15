@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Bracket;
 use App\Models\Tournament;
 use App\Support\Barangays;
+use App\Support\GoogleMaps;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 
@@ -22,6 +24,7 @@ class AdminTournamentController extends Controller
         'group_count' => 'number of groups',
         'qualifiers_per_group' => 'qualifiers per group',
         'venue' => 'primary venue',
+        'map_pin' => 'map pin',
         'entry_fee' => 'entry fee',
         'prize_pool' => 'prize pool',
         'start_date' => 'start date',
@@ -95,6 +98,10 @@ class AdminTournamentController extends Controller
             $attributes['venue'] = $validated['venue'] ?? null;
         }
 
+        if (Tournament::supportsVenuePin()) {
+            $attributes += $this->venuePinAttributes($validated['map_pin'] ?? null);
+        }
+
         // Same for the prize pool and its add_prize_pool_to_tournaments migration.
         if (Tournament::supportsPrizePool()) {
             $attributes['prize_pool'] = $validated['prize_pool'] ?? null;
@@ -151,6 +158,11 @@ class AdminTournamentController extends Controller
         // venue clears it, matching the create form's optional behavior.
         if (Tournament::supportsVenue() && $request->exists('venue')) {
             $attributes['venue'] = $validated['venue'] ?? null;
+        }
+
+        // The pin too: omitted keeps it, blank clears it.
+        if (Tournament::supportsVenuePin() && $request->exists('map_pin')) {
+            $attributes += $this->venuePinAttributes($validated['map_pin'] ?? null);
         }
 
         // The prize pool follows the same rule: omitted keeps it, blank clears it.
@@ -211,7 +223,7 @@ class AdminTournamentController extends Controller
             : [];
 
         // S4.9: groups and qualifiers, required for the combination format.
-        if (\App\Models\Bracket::supported() && Tournament::supportsFormats()) {
+        if (Bracket::supported() && Tournament::supportsFormats()) {
             $eligibilityRules['group_count'] = ['nullable', 'required_if:tournament_format,combination', 'integer', 'min:2', 'max:16'];
             $eligibilityRules['qualifiers_per_group'] = ['nullable', 'required_if:tournament_format,combination', 'integer', 'min:1', 'max:8'];
         }
@@ -237,6 +249,13 @@ class AdminTournamentController extends Controller
             'venue' => Tournament::supportsVenue()
                 ? ['nullable', 'string', 'max:255', Rule::in(Barangays::allowedVenues($tournament?->venue))]
                 : ['nullable', 'string', 'max:255'],
+            // Court pin: a Google Maps link or "lat, lng", parsed on the server.
+            'map_pin' => ['nullable', 'string', 'max:2000', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (GoogleMaps::parsePin($value) !== null) {
+                    return;
+                }
+                $fail(GoogleMaps::isShortLink($value) ? GoogleMaps::SHORT_LINK_ERROR : GoogleMaps::PIN_ERROR);
+            }],
             // Pesos; fits the decimal(12, 2) column without rounding.
             'prize_pool' => ['nullable', 'numeric', 'decimal:0,2', 'min:0', 'max:9999999999.99'],
             'description' => ['nullable', 'string'],
@@ -258,7 +277,7 @@ class AdminTournamentController extends Controller
      */
     private function eligibilityAttributes(Request $request, array $validated): array
     {
-        if (!Tournament::supportsEligibility()) {
+        if (! Tournament::supportsEligibility()) {
             return [];
         }
 
@@ -270,7 +289,7 @@ class AdminTournamentController extends Controller
             }
         }
 
-        if (\App\Models\Bracket::supported() && Tournament::supportsFormats()) {
+        if (Bracket::supported() && Tournament::supportsFormats()) {
             foreach (['group_count', 'qualifiers_per_group'] as $field) {
                 if ($request->exists($field)) {
                     $attributes[$field] = $validated[$field] ?? null;
@@ -283,6 +302,18 @@ class AdminTournamentController extends Controller
         }
 
         return $attributes;
+    }
+
+    /**
+     * venue_lat/venue_lng from a validated map pin (blank clears them).
+     *
+     * @return array{venue_lat: ?float, venue_lng: ?float}
+     */
+    private function venuePinAttributes(?string $pin): array
+    {
+        [$lat, $lng] = GoogleMaps::parsePin($pin) ?? [null, null];
+
+        return ['venue_lat' => $lat, 'venue_lng' => $lng];
     }
 
     /**

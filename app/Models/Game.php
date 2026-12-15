@@ -94,11 +94,14 @@ class Game extends Model
     }
 
     /**
-     * Directions to the exact pin, else to the venue text (null without either).
+     * Directions to the exact pin, else to the venue text, else (no venue) to
+     * the tournament's venue pin or name; null without any.
      */
     public function directionsUrl(): ?string
     {
-        return GoogleMaps::directionsUrl($this->venue, $this->latitude, $this->longitude);
+        // A game without its own venue or pin is played at the tournament venue.
+        return GoogleMaps::directionsUrl($this->venue, $this->latitude, $this->longitude)
+            ?? (GoogleMaps::usableVenue($this->venue) === null ? $this->tournament?->venueDirectionsUrl() : null);
     }
 
     public function tournament(): BelongsTo

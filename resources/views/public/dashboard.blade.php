@@ -124,7 +124,7 @@
                     </div>
 
                     @if ($tournamentVenue)
-                        <x-venue-map :venue="$tournamentVenue" />
+                        <x-venue-map :venue="$tournamentVenue" :latitude="$tournament->venue_lat" :longitude="$tournament->venue_lng" />
                     @else
                         <div class="card stat-card">
                             <div class="card-icon">

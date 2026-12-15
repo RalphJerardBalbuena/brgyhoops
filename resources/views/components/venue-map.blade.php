@@ -1,9 +1,9 @@
-@props(['venue' => null])
+@props(['venue' => null, 'latitude' => null, 'longitude' => null])
 
 @php
     $usableVenue = \App\Support\GoogleMaps::usableVenue($venue);
     $embedUrl = \App\Support\GoogleMaps::embedUrl($venue);
-    $directionsUrl = \App\Support\GoogleMaps::directionsUrl($venue);
+    $directionsUrl = \App\Support\GoogleMaps::directionsUrl($venue, $latitude, $longitude);
 @endphp
 
 @if ($usableVenue)

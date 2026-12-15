@@ -69,7 +69,7 @@
             @endif
 
             @if ($venueQuery)
-                <x-venue-map :venue="$venueQuery" class="my-tournament-venue" />
+                <x-venue-map :venue="$venueQuery" :latitude="$tournament->venue_lat" :longitude="$tournament->venue_lng" class="my-tournament-venue" />
             @else
                 <p class="card-text muted" style="margin-top: 10px;">Venue to be announced.</p>
             @endif

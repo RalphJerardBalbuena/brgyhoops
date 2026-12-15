@@ -245,6 +245,15 @@
                                 <div class="detail-value">{{ $game->venue ?: 'TBA' }}</div>
                             </div>
                         </div>
+
+                        @if ($directions = $game->directionsUrl())
+                            <div class="card-footer">
+                                <a href="{{ $directions }}" class="button button-light button-sm" target="_blank" rel="noopener noreferrer" data-game-directions>
+                                    <i class="fa-solid fa-diamond-turn-right" aria-hidden="true"></i>
+                                    Get Directions
+                                </a>
+                            </div>
+                        @endif
                     </div>
                 @empty
                     <div class="card">

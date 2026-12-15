@@ -112,6 +112,20 @@
             @endif
         </div>
     </div>
+
+    @if (\App\Models\Tournament::supportsVenuePin())
+    <div class="field field-full @error('map_pin') has-error @enderror">
+        <label for="map_pin"><i class="fa-solid fa-map-pin" aria-hidden="true"></i> Map pin <span class="optional">(optional)</span></label>
+        <input id="map_pin" name="map_pin" type="text" inputmode="url" autocomplete="off"
+               value="{{ old('map_pin', $tournament?->venuePinText()) }}"
+               placeholder="Paste a Google Maps link, or type: 11.2041, 124.8504" aria-describedby="map-pin-hint">
+        @error('map_pin') <div class="field-error">{{ $message }}</div> @enderror
+        <div class="field-hint" id="map-pin-hint">
+            In Google Maps, long-press the court to drop a pin, then copy the coordinates.
+            Directions then go to this exact spot. Short maps.app.goo.gl links: open them and copy the full URL instead.
+        </div>
+    </div>
+    @endif
     @endif
 
     @if ($prizePoolSupported ?? false)

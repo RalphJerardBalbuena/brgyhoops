@@ -94,7 +94,7 @@
 
             @if (filled($tournament->venue))
                 <section class="page-section">
-                    <x-venue-map :venue="\App\Support\Barangays::mapQuery($tournament->venue)" />
+                    <x-venue-map :venue="\App\Support\Barangays::mapQuery($tournament->venue)" :latitude="$tournament->venue_lat" :longitude="$tournament->venue_lng" />
                 </section>
             @endif
 
