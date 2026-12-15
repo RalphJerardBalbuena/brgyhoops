@@ -2,12 +2,13 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
 use App\Models\User;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -56,7 +57,7 @@ class AuthController extends Controller
         ]);
 
         // At most 5 failed attempts per minute for an email from one IP.
-        $throttleKey = 'login:' . Str::lower($credentials['email']) . '|' . $request->ip();
+        $throttleKey = 'login:'.Str::lower($credentials['email']).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, self::MAX_LOGIN_ATTEMPTS)) {
             $seconds = RateLimiter::availableIn($throttleKey);
@@ -73,7 +74,7 @@ class AuthController extends Controller
 
             $user = auth()->user();
 
-            $welcome = 'Welcome back, ' . $user->name . '!';
+            $welcome = 'Welcome back, '.$user->name.'!';
 
             switch ($user->role) {
                 case 'admin':
@@ -117,19 +118,27 @@ class AuthController extends Controller
         );
     }
 
+    /**
+     * Shown for every valid forgot-password request, so the response never
+     * reveals whether an account exists (unknown email, per-account throttle
+     * and mail failures all look the same as a sent link).
+     */
+    public const RESET_LINK_NEUTRAL_MESSAGE = "If an account exists for that email, we've sent a reset link.";
+
     public function sendPasswordResetLink(Request $request)
     {
         $credentials = $request->validate([
             'email' => ['required', 'email'],
         ]);
 
-        $status = Password::sendResetLink($credentials);
-
-        if ($status === Password::RESET_LINK_SENT) {
-            return back()->with('success', __($status));
+        try {
+            Password::sendResetLink($credentials);
+        } catch (Throwable $exception) {
+            // Mail provider down or misconfigured: log it, but keep the response neutral.
+            report($exception);
         }
 
-        return back()->withErrors(['email' => __($status)]);
+        return back()->with('success', self::RESET_LINK_NEUTRAL_MESSAGE);
     }
 
     public function resetPassword(Request $request)

@@ -1,22 +1,22 @@
 <?php
 
-use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\AuthController;
-use App\Http\Controllers\TeamController;
-use App\Http\Controllers\TournamentController;
-use App\Http\Controllers\GameController;
-use App\Http\Controllers\StandingController;
-use App\Http\Controllers\PlayerTeamController;
-use App\Http\Controllers\AdminTournamentController;
+use App\Http\Controllers\AdminAnnouncementController;
 use App\Http\Controllers\AdminTeamApplicationController;
+use App\Http\Controllers\AdminTournamentApplicationController;
+use App\Http\Controllers\AdminTournamentController;
+use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BracketController;
+use App\Http\Controllers\GameController;
 use App\Http\Controllers\ManagerOpenTournamentController;
 use App\Http\Controllers\ManagerTournamentApplicationController;
-use App\Http\Controllers\AdminTournamentApplicationController;
-use App\Http\Controllers\PlayerProfileController;
 use App\Http\Controllers\PaymentProofController;
-use App\Http\Controllers\BracketController;
-use App\Http\Controllers\AdminAnnouncementController;
-use App\Http\Controllers\AnnouncementController;
+use App\Http\Controllers\PlayerProfileController;
+use App\Http\Controllers\PlayerTeamController;
+use App\Http\Controllers\StandingController;
+use App\Http\Controllers\TeamController;
+use App\Http\Controllers\TournamentController;
+use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return view('welcome');
@@ -288,7 +288,10 @@ Route::get('/forgot-password', function () {
     return view('auth.forgot-password');
 })->name('password.request');
 
+// Per-IP caps on top of the broker's one-link-per-account-per-minute limit,
+// so the endpoint can't be used to burn the email provider's quota.
 Route::post('/forgot-password', [AuthController::class, 'sendPasswordResetLink'])
+    ->middleware('throttle:5,1')
     ->name('password.email');
 
 Route::get('/reset-password/{token}', function (string $token) {
@@ -299,4 +302,5 @@ Route::get('/reset-password/{token}', function (string $token) {
 })->name('password.reset');
 
 Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+    ->middleware('throttle:10,1')
     ->name('password.update');

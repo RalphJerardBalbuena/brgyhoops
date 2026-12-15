@@ -179,14 +179,16 @@ class FinalizationFixesTest extends TestCase
     | 2. Forgot password
     */
 
-    public function test_forgot_password_page_has_no_dead_form(): void
+    public function test_forgot_password_page_has_a_working_reset_link_form(): void
     {
         $this->get(route('password.request'))
             ->assertOk()
-            ->assertSee('Please contact your administrator to reset your password.')
+            ->assertSee('Enter the email address linked to your account')
+            ->assertSee(route('password.email'), false)
+            ->assertSee('name="email"', false)
+            ->assertSee('Send Password Reset Link')
             ->assertDontSee('action="#"', false)
-            ->assertDontSee('Send Reset Link')
-            ->assertDontSee('name="email"', false);
+            ->assertDontSee('Please contact your administrator to reset your password.');
     }
 
     /*
