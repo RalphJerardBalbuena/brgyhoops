@@ -20,11 +20,17 @@ class UiLayoutTest extends TestCase
     private const SHARED_CSS = 'css/brgyhoops-app.css';
 
     private User $admin;
+
     private User $manager;
+
     private User $player;
+
     private Tournament $tournament;
+
     private Team $home;
+
     private Team $away;
+
     private Game $game;
 
     protected function setUp(): void
@@ -60,12 +66,12 @@ class UiLayoutTest extends TestCase
 
     public function test_guest_pages_use_shared_layout_with_guest_navigation(): void
     {
-        foreach (['/forgot-password', '/tournament/' . $this->tournament->id] as $uri) {
+        foreach (['/forgot-password', '/tournament/'.$this->tournament->id] as $uri) {
             $response = $this->get($uri);
 
             $this->assertSharedLayout($response);
-            $response->assertSee('href="' . route('register') . '"', false)
-                ->assertDontSee('action="' . route('logout') . '"', false);
+            $response->assertSee('href="'.route('register').'"', false)
+                ->assertDontSee('action="'.route('logout').'"', false);
         }
     }
 
@@ -112,12 +118,33 @@ class UiLayoutTest extends TestCase
             $response = $this->actingAs($this->admin)->withSession($session)->get($uri);
 
             $this->assertSharedLayout($response);
-            $response->assertSee('href="' . route('admin.team-applications.index') . '"', false)
-                ->assertSee('action="' . route('logout') . '" method="POST"', false)
+            $response->assertSee('href="'.route('admin.team-applications.index').'"', false)
+                ->assertSee('action="'.route('logout').'" method="POST"', false)
                 // Manager-only pages are not linked for admins.
-                ->assertDontSee('href="' . route('teams.index') . '"', false)
-                ->assertDontSee('href="' . route('manager.dashboard') . '"', false);
+                ->assertDontSee('href="'.route('teams.index').'"', false)
+                ->assertDontSee('href="'.route('manager.dashboard').'"', false);
         }
+    }
+
+    public function test_manager_dashboard_has_no_placeholder_overview_cards(): void
+    {
+        $this->actingAs($this->manager)
+            ->withSession(['active_tournament_id' => $this->tournament->id])
+            ->get(route('manager.dashboard'))
+            ->assertOk()
+            // The non-clickable "My Team" / "Players" / "Schedule" cards are gone...
+            ->assertDontSee('<h3 class="card-title">My Team</h3>', false)
+            ->assertDontSee('<h3 class="card-title">Players</h3>', false)
+            ->assertDontSee('<h3 class="card-title">Schedule</h3>', false)
+            ->assertDontSee('Review and manage the players registered')
+            ->assertDontSee('View upcoming games, dates, times')
+            // ...and the working sections that do the same jobs remain.
+            ->assertSee('Team Information')
+            ->assertSee('Player Roster')
+            ->assertSee('href="'.route('manager.players.requests').'"', false)
+            ->assertSee('Manage Team')
+            ->assertSee('View Schedule')
+            ->assertSee('href="'.route('games.index').'"', false);
     }
 
     public function test_manager_pages_use_shared_layout_and_manager_navigation(): void
@@ -139,13 +166,13 @@ class UiLayoutTest extends TestCase
             $response = $this->actingAs($this->manager)->withSession($session)->get($uri);
 
             $this->assertSharedLayout($response);
-            $response->assertSee('href="' . route('teams.index') . '"', false)
-                ->assertSee('href="' . route('tournaments.index') . '"', false)
-                ->assertSee('action="' . route('logout') . '" method="POST"', false)
+            $response->assertSee('href="'.route('teams.index').'"', false)
+                ->assertSee('href="'.route('tournaments.index').'"', false)
+                ->assertSee('action="'.route('logout').'" method="POST"', false)
                 // Admin-only pages and game editing are not linked for managers.
-                ->assertDontSee('href="' . route('admin.dashboard') . '"', false)
-                ->assertDontSee('href="' . route('games.create') . '"', false)
-                ->assertDontSee('href="' . route('games.edit', $this->game) . '"', false);
+                ->assertDontSee('href="'.route('admin.dashboard').'"', false)
+                ->assertDontSee('href="'.route('games.create').'"', false)
+                ->assertDontSee('href="'.route('games.edit', $this->game).'"', false);
         }
     }
 
@@ -155,10 +182,10 @@ class UiLayoutTest extends TestCase
 
         $this->assertSharedLayout($response);
         $response->assertSee('Layout Home')
-            ->assertSee('action="' . route('player.teams.request', $this->home) . '"', false)
-            ->assertSee('action="' . route('logout') . '" method="POST"', false)
-            ->assertDontSee('href="' . route('manager.dashboard') . '"', false)
-            ->assertDontSee('href="' . route('admin.dashboard') . '"', false);
+            ->assertSee('action="'.route('player.teams.request', $this->home).'"', false)
+            ->assertSee('action="'.route('logout').'" method="POST"', false)
+            ->assertDontSee('href="'.route('manager.dashboard').'"', false)
+            ->assertDontSee('href="'.route('admin.dashboard').'"', false);
     }
 
     public function test_error_pages_use_shared_layout(): void

@@ -57,44 +57,6 @@
                 </div>
             </section>
 
-            <!-- Dashboard Overview -->
-            <section class="page-section">
-                <div class="grid grid-3">
-                    <div class="card card-hover card-ring">
-                        <div class="card-icon" style="margin-bottom: 18px;">
-                            <i class="fa-solid fa-people-group" aria-hidden="true"></i>
-                        </div>
-                        <h3 class="card-title">My Team</h3>
-                        <p class="card-text">
-                            View and manage your team's information,
-                            registration details, and tournament participation.
-                        </p>
-                    </div>
-
-                    <div class="card card-hover card-ring">
-                        <div class="card-icon" style="margin-bottom: 18px;">
-                            <i class="fa-solid fa-user-group" aria-hidden="true"></i>
-                        </div>
-                        <h3 class="card-title">Players</h3>
-                        <p class="card-text">
-                            Review and manage the players registered
-                            under your team.
-                        </p>
-                    </div>
-
-                    <div class="card card-hover card-ring">
-                        <div class="card-icon" style="margin-bottom: 18px;">
-                            <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
-                        </div>
-                        <h3 class="card-title">Schedule</h3>
-                        <p class="card-text">
-                            View upcoming games, dates, times,
-                            and tournament venues.
-                        </p>
-                    </div>
-                </div>
-            </section>
-
             <section class="page-section">
                 <div class="grid grid-2">
                     <!-- Team Information -->
