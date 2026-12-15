@@ -142,8 +142,15 @@ class UiLayoutTest extends TestCase
             ->assertSee('Team Information')
             ->assertSee('Player Roster')
             ->assertSee('href="'.route('manager.players.requests').'"', false)
-            ->assertSee('Manage Team')
-            ->assertSee('View Schedule')
+            // Quick Actions and the placeholder Recent Activity are gone too...
+            ->assertDontSee('Quick Actions')
+            ->assertDontSee('Shortcuts')
+            ->assertDontSee('Manage Team')
+            ->assertDontSee('Submit Roster')
+            ->assertDontSee('View Schedule')
+            ->assertDontSee('Recent Activity')
+            // ...while the nav still links to Teams and Schedule.
+            ->assertSee('href="'.route('teams.index').'"', false)
             ->assertSee('href="'.route('games.index').'"', false);
     }
 
