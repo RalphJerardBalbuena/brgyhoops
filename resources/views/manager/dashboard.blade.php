@@ -210,24 +210,47 @@
                     </div>
                 </div>
 
-                <div class="card">
-                    <h3 class="card-title">Upcoming Game</h3>
+                @php
+                    $myTeamIds = $teams->pluck('id')->all();
+                @endphp
 
-                    <div class="details details-3">
-                        <div>
-                            <div class="detail-label">Date</div>
-                            <div class="detail-value">To be announced</div>
-                        </div>
-                        <div>
-                            <div class="detail-label">Time</div>
-                            <div class="detail-value">To be announced</div>
-                        </div>
-                        <div>
-                            <div class="detail-label">Venue</div>
-                            <div class="detail-value">To be announced</div>
+                @forelse ($upcomingGames as $game)
+                    @php
+                        $homeIsMine = in_array($game->home_team_id, $myTeamIds, true);
+                        $awayIsMine = in_array($game->away_team_id, $myTeamIds, true);
+                        $myTeam = $homeIsMine ? $game->homeTeam : $game->awayTeam;
+                        $opponent = $homeIsMine ? $game->awayTeam : $game->homeTeam;
+                    @endphp
+
+                    <div class="card" style="margin-bottom: 16px;" data-upcoming-game>
+                        <h3 class="card-title">
+                            @if ($homeIsMine && $awayIsMine)
+                                {{ $game->homeTeam->name }} vs {{ $game->awayTeam->name }}
+                            @else
+                                {{ $myTeam->name }} vs {{ $opponent->name }}
+                            @endif
+                        </h3>
+
+                        <div class="details details-3">
+                            <div>
+                                <div class="detail-label">Date</div>
+                                <div class="detail-value">{{ $game->scheduled_at->format('M d, Y') }}</div>
+                            </div>
+                            <div>
+                                <div class="detail-label">Time</div>
+                                <div class="detail-value">{{ $game->scheduled_at->format('h:i A') }}</div>
+                            </div>
+                            <div>
+                                <div class="detail-label">Venue</div>
+                                <div class="detail-value">{{ $game->venue ?: 'TBA' }}</div>
+                            </div>
                         </div>
                     </div>
-                </div>
+                @empty
+                    <div class="card">
+                        <p class="card-text mb-0">No upcoming games scheduled</p>
+                    </div>
+                @endforelse
             </section>
         </div>
     </div>

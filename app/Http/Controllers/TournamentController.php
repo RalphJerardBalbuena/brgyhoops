@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Announcement;
+use App\Models\Game;
 use App\Models\Tournament;
 use App\Support\Standings;
 use Illuminate\Http\Request;
@@ -31,7 +32,7 @@ class TournamentController extends Controller
     {
         $user = auth()->user();
 
-        if (!$user->manageableTournaments()->where('tournaments.id', $tournament->id)->exists()) {
+        if (! $user->manageableTournaments()->where('tournaments.id', $tournament->id)->exists()) {
             abort(403);
         }
 
@@ -53,7 +54,7 @@ class TournamentController extends Controller
 
         $activeTournamentId = session('active_tournament_id');
 
-        if (!$activeTournamentId) {
+        if (! $activeTournamentId) {
             return redirect()->route('tournaments.index');
         }
 
@@ -61,7 +62,7 @@ class TournamentController extends Controller
             ->where('tournaments.id', $activeTournamentId)
             ->first();
 
-        if (!$activeTournament) {
+        if (! $activeTournament) {
             session()->forget('active_tournament_id');
 
             return redirect()->route('tournaments.index');
@@ -77,10 +78,22 @@ class TournamentController extends Controller
             ->orderBy('name')
             ->get();
 
+        // The next 3 scheduled games involving the manager's teams.
+        $teamIds = $teams->pluck('id');
+        $upcomingGames = $teamIds->isEmpty() ? collect() : Game::query()
+            ->where('tournament_id', $activeTournament->id)
+            ->where('status', 'scheduled')
+            ->where('scheduled_at', '>=', now())
+            ->where(fn ($query) => $query->whereIn('home_team_id', $teamIds)->orWhereIn('away_team_id', $teamIds))
+            ->with(['homeTeam', 'awayTeam'])
+            ->orderBy('scheduled_at')
+            ->limit(3)
+            ->get();
+
         // General announcements plus those for the active tournament.
         $announcements = self::publishedAnnouncements($activeTournament->id);
 
-        return view('manager.dashboard', compact('activeTournament', 'teams', 'announcements'));
+        return view('manager.dashboard', compact('activeTournament', 'teams', 'upcomingGames', 'announcements'));
     }
 
     /**
@@ -118,7 +131,7 @@ class TournamentController extends Controller
             ])
             ->first();
 
-        if (!$tournament) {
+        if (! $tournament) {
             return view('public.dashboard', [
                 'tournament' => null,
                 'teams' => collect(),
@@ -183,7 +196,7 @@ class TournamentController extends Controller
      */
     public static function publishedAnnouncements(int|array|null $tournamentIds, int $limit = 3)
     {
-        if (!Announcement::supported()) {
+        if (! Announcement::supported()) {
             return collect();
         }
 
