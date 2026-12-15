@@ -129,7 +129,7 @@ In the Azure Portal, go to **Virtual machines → Create**:
 
 | Setting | Value |
 |---|---|
-| Region | Southeast Asia (Singapore) |
+| Region | East Asia (Hong Kong) |
 | Image | Ubuntu Server 24.04 LTS |
 | Size | B1s (free tier; add swap in step 2). B2s is faster but uses credit. |
 | Authentication | SSH public key (keep the `.pem` file safe) |
@@ -140,15 +140,15 @@ After it is created:
 - **Networking:** restrict port 22 to your own IP address.
 - **Public IP address → Configuration:** set the assignment to **Static** and add
   a DNS name label, for example `brgyhoops`. Your site address becomes
-  `brgyhoops.southeastasia.cloudapp.azure.com`.
+  `brgyhoops.eastasia.cloudapp.azure.com`.
 
 Connect:
 
 ```bash
-ssh -i brgyhoops.pem azureuser@brgyhoops.southeastasia.cloudapp.azure.com
+ssh -i brgyhoops.pem azureuser@brgyhoops.eastasia.cloudapp.azure.com
 ```
 
-In the commands below, replace `brgyhoops.southeastasia.cloudapp.azure.com` with
+In the commands below, replace `brgyhoops.eastasia.cloudapp.azure.com` with
 your own address.
 
 ### 2. Install server software
@@ -198,7 +198,7 @@ MariaDB listens only on the VM itself. Do not open port 3306 in Azure.
 
 ```powershell
 C:\xampp\mysql\bin\mysqldump.exe -u root --single-transaction --routines --triggers --databases lmssite --result-file=lmssite.sql
-scp -i brgyhoops.pem lmssite.sql azureuser@brgyhoops.southeastasia.cloudapp.azure.com:~
+scp -i brgyhoops.pem lmssite.sql azureuser@brgyhoops.eastasia.cloudapp.azure.com:~
 ```
 
 Then import it on the VM:
@@ -228,7 +228,7 @@ Production `.env` values (`.env.example` uses SQLite, so change every line below
 APP_NAME=BrgyHoops
 APP_ENV=production
 APP_DEBUG=false
-APP_URL=https://brgyhoops.southeastasia.cloudapp.azure.com
+APP_URL=https://brgyhoops.eastasia.cloudapp.azure.com
 
 DB_CONNECTION=mysql
 DB_HOST=127.0.0.1
@@ -283,7 +283,7 @@ php artisan mail:test you@your-domain.org
 **If you imported data,** also copy any payment proofs from your PC:
 
 ```powershell
-scp -i brgyhoops.pem -r storage\app\private\payment-proofs azureuser@brgyhoops.southeastasia.cloudapp.azure.com:/var/www/brgyhoops/storage/app/private/
+scp -i brgyhoops.pem -r storage\app\private\payment-proofs azureuser@brgyhoops.eastasia.cloudapp.azure.com:/var/www/brgyhoops/storage/app/private/
 ```
 
 Then fix their ownership on the VM:
@@ -310,7 +310,7 @@ Create `/etc/nginx/sites-available/brgyhoops`:
 ```nginx
 server {
     listen 80;
-    server_name brgyhoops.southeastasia.cloudapp.azure.com;
+    server_name brgyhoops.eastasia.cloudapp.azure.com;
     root /var/www/brgyhoops/public;
     index index.php;
 
@@ -342,10 +342,10 @@ Enable it and add a free HTTPS certificate:
 sudo ln -s /etc/nginx/sites-available/brgyhoops /etc/nginx/sites-enabled/
 sudo rm /etc/nginx/sites-enabled/default
 sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d brgyhoops.southeastasia.cloudapp.azure.com
+sudo certbot --nginx -d brgyhoops.eastasia.cloudapp.azure.com
 ```
 
-The site is now live at `https://brgyhoops.southeastasia.cloudapp.azure.com`.
+The site is now live at `https://brgyhoops.eastasia.cloudapp.azure.com`.
 
 No queue worker or cron job is needed: notifications are sent during the request,
 and the app has no scheduled tasks.
