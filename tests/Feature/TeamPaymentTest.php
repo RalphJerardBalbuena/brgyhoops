@@ -11,6 +11,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\ViewErrorBag;
 use Tests\TestCase;
 
 /**
@@ -21,9 +22,13 @@ class TeamPaymentTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $manager;
+
     private User $other;
+
     private Tournament $paid;
+
     private Team $team;
 
     protected function setUp(): void
@@ -121,7 +126,7 @@ class TeamPaymentTest extends TestCase
         $this->assertSame('Pending Verification', $payment->statusLabel());
         $this->assertSame($this->manager->id, $payment->submitted_by);
         $this->assertSame('1500.00', $payment->amount);
-        $this->assertStringStartsWith('payment-proofs/' . $this->paid->id . '/', $payment->proof_path);
+        $this->assertStringStartsWith('payment-proofs/'.$this->paid->id.'/', $payment->proof_path);
         $this->assertStringNotContainsString('receipt', $payment->proof_path);
 
         Storage::disk('local')->assertExists($payment->proof_path);
@@ -129,12 +134,16 @@ class TeamPaymentTest extends TestCase
         $this->assertArrayNotHasKey('proof_path', $payment->toArray());
     }
 
-    public function test_proof_must_be_an_allowed_image_up_to_5mb(): void
+    public function test_proof_must_be_an_allowed_type_up_to_10mb_with_clear_errors(): void
     {
-        $this->upload(file: UploadedFile::fake()->create('proof.pdf', 100, 'application/pdf'))->assertSessionHasErrors('proof');
-        $this->upload(file: UploadedFile::fake()->create('proof.gif', 100, 'image/gif'))->assertSessionHasErrors('proof');
-        $this->upload(file: UploadedFile::fake()->create('evil.php', 10, 'text/x-php'))->assertSessionHasErrors('proof');
-        $this->upload(file: $this->image('big.png', 5121))->assertSessionHasErrors('proof');
+        $typeError = 'The proof must be a JPG, PNG or WebP image, or a PDF.';
+        $sizeError = 'The proof must not be larger than 10 MB. Try a screenshot of the receipt instead of a full-size photo.';
+
+        $this->upload(file: UploadedFile::fake()->create('proof.gif', 100, 'image/gif'))->assertSessionHasErrors(['proof' => $typeError]);
+        $this->upload(file: UploadedFile::fake()->create('evil.php', 10, 'text/x-php'))->assertSessionHasErrors(['proof' => $typeError]);
+        $this->upload(file: $this->image('big.png', 10241))->assertSessionHasErrors(['proof' => $sizeError]);
+        $this->upload(file: UploadedFile::fake()->create('IMG_0001.HEIC', 3000, 'image/heic'))
+            ->assertSessionHasErrors(['proof' => 'iPhone HEIC photos are not supported. Upload a screenshot of the receipt, or set Settings > Camera > Formats to "Most Compatible" and take the photo again.']);
         $this->actingAs($this->manager)->post(route('manager.teams.payment.store', $this->team), [])->assertSessionHasErrors('proof');
 
         $this->assertDatabaseCount('team_payments', 0);
@@ -145,6 +154,46 @@ class TeamPaymentTest extends TestCase
         }
 
         $this->assertDatabaseCount('team_payments', 3);
+    }
+
+    public function test_a_large_phone_photo_up_to_10mb_uploads(): void
+    {
+        // ~8 MB, typical of a full-resolution phone camera photo.
+        $this->upload(file: $this->image('IMG_20261215.jpg', 8000))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success');
+
+        $this->assertSame('image/jpeg', TeamPayment::sole()->proof_mime);
+    }
+
+    public function test_a_pdf_receipt_uploads_and_is_served_as_pdf(): void
+    {
+        $pdf = UploadedFile::fake()->createWithContent('gcash-receipt.pdf', "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+
+        $this->upload(file: $pdf)->assertSessionHasNoErrors()->assertSessionHas('success');
+        $payment = TeamPayment::sole();
+
+        $this->assertSame('application/pdf', $payment->proof_mime);
+        $this->actingAs($this->admin)->get(route('payments.proof', $payment))
+            ->assertOk()
+            ->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function test_upload_form_is_phone_friendly(): void
+    {
+        $this->actingAs($this->manager);
+        $html = view('teams._payment', ['team' => $this->team->fresh('tournament'), 'errors' => new ViewErrorBag])->render();
+
+        // Not the non-wrapping inline-form that pushed the button out of view on phones.
+        $this->assertMatchesRegularExpression('/<form[^>]+class="payment-proof-form"[^>]+data-max-bytes="10485760"/', $html);
+        $this->assertStringContainsString('accept="image/*,application/pdf"', $html);
+        $this->assertStringContainsString('max 10 MB', $html);
+        $this->assertStringContainsString('Submit proof', $html);
+
+        $css = file_get_contents(public_path('css/brgyhoops-app.css'));
+        $this->assertMatchesRegularExpression('/@media \(max-width: 760px\)\s*\{\s*\.payment-proof-form\s*\{\s*flex-direction: column;/', $css);
+        $this->assertMatchesRegularExpression('/\.payment-proof-form \.button\s*\{[^}]*width: 100%;[^}]*min-height: 44px;/', $css);
     }
 
     public function test_only_the_teams_manager_can_upload(): void

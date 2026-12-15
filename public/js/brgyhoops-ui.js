@@ -696,3 +696,56 @@
         initValidation();
     }
 })();
+
+/*
+ * Payment proof upload: check type and size on the phone before uploading,
+ * so a 15 MB photo gets a clear message instead of a server error page.
+ * Runs in the capture phase, before the loading-state submit handler.
+ */
+(function () {
+    'use strict';
+
+    var ALLOWED = /\.(jpe?g|png|webp|pdf)$/i;
+
+    function problemFor(form) {
+        var input = form.querySelector('input[type="file"][name="proof"]');
+        var file = input && input.files && input.files[0];
+        if (!file) { return null; }
+
+        if (/\.(heic|heif)$/i.test(file.name)) {
+            return 'iPhone HEIC photos are not supported. Upload a screenshot of the receipt, or set Settings > Camera > Formats to "Most Compatible" and take the photo again.';
+        }
+        if (!ALLOWED.test(file.name)) {
+            return 'The proof must be a JPG, PNG or WebP image, or a PDF.';
+        }
+        var max = parseInt(form.getAttribute('data-max-bytes'), 10);
+        if (max && file.size > max) {
+            return 'This file is ' + (file.size / 1048576).toFixed(1) + ' MB. The proof must not be larger than '
+                + Math.round(max / 1048576) + ' MB. Try a screenshot of the receipt instead of a full-size photo.';
+        }
+        return null;
+    }
+
+    function show(form, message) {
+        var box = form.querySelector('[data-proof-client-error]');
+        if (!box) { return; }
+        box.textContent = message || '';
+        box.hidden = !message;
+    }
+
+    window.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form.classList || !form.classList.contains('payment-proof-form')) { return; }
+        var problem = problemFor(form);
+        show(form, problem);
+        if (problem) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    document.addEventListener('change', function (event) {
+        var form = event.target.form;
+        if (form && form.classList.contains('payment-proof-form')) { show(form, problemFor(form)); }
+    });
+})();

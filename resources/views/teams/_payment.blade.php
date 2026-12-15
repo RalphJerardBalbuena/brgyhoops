@@ -22,10 +22,11 @@
         @endif
 
         @if ($canSubmit)
-            <form method="POST" action="{{ route('manager.teams.payment.store', $team) }}" enctype="multipart/form-data" class="inline-form" style="margin-top: 10px;">
+            <form method="POST" action="{{ route('manager.teams.payment.store', $team) }}" enctype="multipart/form-data" class="payment-proof-form" data-max-bytes="{{ \App\Support\TeamPayments::MAX_KILOBYTES * 1024 }}">
                 @csrf
-                <label for="proof-{{ $team->id }}">{{ $payment ? 'Upload a new proof' : 'Upload proof of payment' }} (JPG, PNG or WebP, max 5 MB)</label>
-                <input id="proof-{{ $team->id }}" name="proof" type="file" accept="image/jpeg,image/png,image/webp" required>
+                <label for="proof-{{ $team->id }}">{{ $payment ? 'Upload a new proof' : 'Upload proof of payment' }} (photo, screenshot or PDF, max 10 MB)</label>
+                <input id="proof-{{ $team->id }}" name="proof" type="file" accept="image/*,application/pdf" required>
+                <div class="field-error" data-proof-client-error hidden></div>
                 @error('proof') <div class="field-error">{{ $message }}</div> @enderror
                 <button type="submit" class="button button-primary button-sm" data-loading-text="Uploading…">
                     <i class="fa-solid fa-upload" aria-hidden="true"></i>

@@ -26,9 +26,10 @@ class PaymentProofController extends Controller
         $request->validate([
             'proof' => TeamPayments::proofRules(),
         ], [
-            'proof.max' => 'The proof image must not be larger than 5 MB.',
-            'proof.mimes' => 'The proof must be a JPG, JPEG, PNG, or WebP image.',
-            'proof.mimetypes' => 'The proof must be a JPG, JPEG, PNG, or WebP image.',
+            'proof.max' => 'The proof must not be larger than 10 MB. Try a screenshot of the receipt instead of a full-size photo.',
+            'proof.uploaded' => 'The proof must not be larger than 10 MB. Try a screenshot of the receipt instead of a full-size photo.',
+            'proof.mimes' => 'The proof must be a JPG, PNG or WebP image, or a PDF.',
+            'proof.mimetypes' => 'The proof must be a JPG, PNG or WebP image, or a PDF.',
         ]);
 
         $problems = TeamPayments::submit($request->user(), $team, $request->file('proof'));
@@ -54,9 +55,9 @@ class PaymentProofController extends Controller
         $disk = Storage::disk(TeamPayments::DISK);
         abort_unless($disk->exists($payment->proof_path), 404);
 
-        return $disk->response($payment->proof_path, 'payment-proof-' . $payment->id, [
+        return $disk->response($payment->proof_path, 'payment-proof-'.$payment->id, [
             'Content-Type' => $payment->proof_mime,
-            'Content-Disposition' => 'inline; filename="payment-proof-' . $payment->id . '"',
+            'Content-Disposition' => 'inline; filename="payment-proof-'.$payment->id.'"',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store, max-age=0',
             'Content-Security-Policy' => "default-src 'none'",

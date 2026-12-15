@@ -1777,3 +1777,51 @@ textarea {
         animation-duration: .01ms !important;
     }
 }
+
+/* =========================================================
+   Payment proof upload (manager). Wraps instead of overflowing
+   the card (cards clip overflow); stacks full width on phones.
+   ========================================================= */
+
+.payment-proof-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin: 10px 0 0;
+}
+
+.payment-proof-form label {
+    flex-basis: 100%;
+    font-weight: 600;
+}
+
+.payment-proof-form input[type="file"] {
+    max-width: 100%;
+    min-width: 0;
+}
+
+.payment-proof-form .field-error {
+    flex-basis: 100%;
+}
+
+@media (max-width: 760px) {
+    .payment-proof-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .payment-proof-form input[type="file"] {
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 0;
+        font-size: 16px; /* no iOS zoom on focus */
+    }
+
+    .payment-proof-form .button {
+        width: 100%;
+        min-height: 44px;
+        justify-content: center;
+        font-size: 15px;
+    }
+}

@@ -22,14 +22,15 @@ class TeamPayments
 {
     public const DISK = 'local';
 
-    public const MAX_KILOBYTES = 5120;
+    /** 10 MB: matches PHP upload_max_filesize on the server (post_max_size and nginx: 12M). */
+    public const MAX_KILOBYTES = 10240;
 
-    public const MIMES = ['jpg', 'jpeg', 'png', 'webp'];
+    public const MIMES = ['jpg', 'jpeg', 'png', 'webp', 'pdf'];
 
     /**
      * Content types a stored proof may be served as (matches the upload rules).
      */
-    public const SERVABLE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+    public const SERVABLE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
     /**
      * Whether a stored path stays inside the private proofs folder (no
@@ -39,23 +40,31 @@ class TeamPayments
     {
         return is_string($path)
             && preg_match('#^payment-proofs/\d+/[A-Za-z0-9._-]+$#', $path) === 1
-            && !str_contains($path, '..');
+            && ! str_contains($path, '..');
     }
 
     /**
-     * Validation rules for an uploaded proof image.
+     * Validation rules for an uploaded proof (photo/screenshot or PDF).
      *
-     * @return array<int, string>
+     * @return array<int, mixed>
      */
     public static function proofRules(): array
     {
         return [
+            'bail',
             'required',
+            // Over PHP's upload_max_filesize: Laravel fails it as "uploaded" (message in the controller).
             'file',
-            'image',
-            'mimes:' . implode(',', self::MIMES),
-            'mimetypes:image/jpeg,image/png,image/webp',
-            'max:' . self::MAX_KILOBYTES,
+            // iPhone HEIC photos cannot be converted on the server: say so clearly.
+            function (string $attribute, mixed $value, \Closure $fail): void {
+                if ($value instanceof UploadedFile
+                    && in_array(strtolower($value->getClientOriginalExtension()), ['heic', 'heif'], true)) {
+                    $fail('iPhone HEIC photos are not supported. Upload a screenshot of the receipt, or set Settings > Camera > Formats to "Most Compatible" and take the photo again.');
+                }
+            },
+            'mimes:'.implode(',', self::MIMES),
+            'mimetypes:'.implode(',', self::SERVABLE_MIME_TYPES),
+            'max:'.self::MAX_KILOBYTES,
         ];
     }
 
@@ -72,11 +81,11 @@ class TeamPayments
 
         $tournament = $team->tournament;
 
-        if (!$tournament || !$tournament->requiresPayment()) {
+        if (! $tournament || ! $tournament->requiresPayment()) {
             return ['This tournament has no entry fee, so no payment proof is needed.'];
         }
 
-        if (!$tournament->isManageable()) {
+        if (! $tournament->isManageable()) {
             return ['This tournament is no longer accepting payments.'];
         }
 
@@ -119,7 +128,7 @@ class TeamPayments
                 }
 
                 // Random file name; the client's file name is never used.
-                $stored = $file->store('payment-proofs/' . $team->tournament_id, self::DISK);
+                $stored = $file->store('payment-proofs/'.$team->tournament_id, self::DISK);
 
                 if ($stored === false) {
                     return ['The proof could not be saved. Please try again.'];
@@ -127,7 +136,7 @@ class TeamPayments
 
                 $path = $stored;
 
-                $payment = $team->payment ?? new TeamPayment();
+                $payment = $team->payment ?? new TeamPayment;
                 $superseded = $payment->exists ? $payment->proof_path : null;
 
                 // Remove the replaced proof only once the new one is committed.
@@ -167,7 +176,7 @@ class TeamPayments
      */
     public static function deleteIfUnreferenced(?string $path): void
     {
-        if (!$path || !str_starts_with($path, 'payment-proofs/') || str_contains($path, '..')) {
+        if (! $path || ! str_starts_with($path, 'payment-proofs/') || str_contains($path, '..')) {
             return;
         }
 
@@ -204,7 +213,7 @@ class TeamPayments
      */
     public static function approvalProblem(Team $team): ?string
     {
-        if (!Tournament::supportsEntryFee() || !$team->tournament?->requiresPayment()) {
+        if (! Tournament::supportsEntryFee() || ! $team->tournament?->requiresPayment()) {
             return null;
         }
 
@@ -222,7 +231,7 @@ class TeamPayments
      */
     public static function canView(?User $user, TeamPayment $payment): bool
     {
-        if (!$user) {
+        if (! $user) {
             return false;
         }
 
