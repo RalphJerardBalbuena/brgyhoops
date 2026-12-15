@@ -71,7 +71,7 @@ class TournamentApplications
             return ['Only team managers can apply to tournaments.'];
         }
 
-        if (!$tournament->isOpenForApplications()) {
+        if (! $tournament->isOpenForApplications()) {
             return ['This tournament is no longer accepting applications.'];
         }
 
@@ -93,28 +93,53 @@ class TournamentApplications
 
         if ($pending) {
             return [
-                'You already have a pending application for ' . ($pending->tournament?->name ?? 'another tournament') . '. '
-                . 'You can apply to another tournament once an administrator has reviewed it.',
+                'You already have a pending application for '.($pending->tournament?->name ?? 'another tournament').'. '
+                .'You can apply to another tournament once an administrator has reviewed it.',
             ];
         }
 
         if ($conflicts = self::conflictingTournaments($manager, $tournament)) {
             return [
-                'You are still taking part in ' . self::names($conflicts)
-                . self::overlapReason($conflicts, $tournament, ', which overlaps these dates. ')
-                . 'You can apply once your team has been eliminated there or that tournament has ended.',
+                'You are still taking part in '.self::names($conflicts)
+                .self::overlapReason($conflicts, $tournament, ', which overlaps these dates. ')
+                .'You can apply once your team has been eliminated there or that tournament has ended.',
             ];
         }
 
         // S4.5: the manager applies with their own team in this tournament.
-        if (!self::ownTeam($manager, $tournament)) {
+        $team = self::ownTeam($manager, $tournament);
+
+        if (! $team) {
             return [self::NO_TEAM];
+        }
+
+        // A paid tournament needs an uploaded proof first (pending review is
+        // enough; a rejected proof must be replaced).
+        if (! self::hasUsableProof($team)) {
+            return [self::NO_PROOF];
         }
 
         return [];
     }
 
     public const NO_TEAM = 'Create your team for this tournament before applying.';
+
+    public const NO_PROOF = 'Upload your proof of payment before applying. A rejected proof must be replaced with a new one.';
+
+    /**
+     * Whether the team has a proof of payment that counts for applying:
+     * uploaded and awaiting review, or verified. Free tournaments need none.
+     */
+    public static function hasUsableProof(Team $team): bool
+    {
+        $tournament = $team->tournament;
+
+        if (! Tournament::supportsEntryFee() || ! $tournament?->requiresPayment()) {
+            return true;
+        }
+
+        return in_array($team->payment()->value('status'), ['pending', 'approved'], true);
+    }
 
     /**
      * Limit teams to those players may see and join: the manager has
@@ -257,18 +282,18 @@ class TournamentApplications
      */
     private static function overlapReason(array $conflicts, Tournament $tournament, string $datedOverlap): string
     {
-        if (!self::hasDates($tournament)) {
+        if (! self::hasDates($tournament)) {
             return '. This tournament has no dates set yet, so it may overlap. ';
         }
 
-        $undated = array_values(array_filter($conflicts, fn (Tournament $other) => !self::hasDates($other)));
+        $undated = array_values(array_filter($conflicts, fn (Tournament $other) => ! self::hasDates($other)));
 
         if ($undated === []) {
             return $datedOverlap;
         }
 
-        return '. ' . self::names($undated) . (count($undated) === 1 ? ' has' : ' have')
-            . ' no dates set, so an overlap cannot be ruled out. ';
+        return '. '.self::names($undated).(count($undated) === 1 ? ' has' : ' have')
+            .' no dates set, so an overlap cannot be ruled out. ';
     }
 
     /**
@@ -301,7 +326,7 @@ class TournamentApplications
                 $manager = self::lockManager($manager->id) ?? $manager;
                 $tournament = Tournament::whereKey($tournament->id)->lockForUpdate()->first();
 
-                if (!$tournament) {
+                if (! $tournament) {
                     return ['This tournament is no longer accepting applications.'];
                 }
 
@@ -340,7 +365,7 @@ class TournamentApplications
                     ->count();
 
                 if ($active > 1) {
-                    throw new DuplicateApplication();
+                    throw new DuplicateApplication;
                 }
 
                 return [];
@@ -366,15 +391,15 @@ class TournamentApplications
             return ['The applicant is no longer a team manager. Reject the application instead.'];
         }
 
-        if (!$application->tournament?->isOpenForApplications()) {
+        if (! $application->tournament?->isOpenForApplications()) {
             return ['This tournament has already started, so the application can no longer be approved. Reject it instead.'];
         }
 
         if ($conflicts = self::conflictingTournaments($application->manager, $application->tournament)) {
             return [
-                "{$application->manager->name} is still taking part in " . self::names($conflicts)
-                . self::overlapReason($conflicts, $application->tournament, ', which overlaps this tournament. ')
-                . 'Approve only after their team has been eliminated there, or reject the application.',
+                "{$application->manager->name} is still taking part in ".self::names($conflicts)
+                .self::overlapReason($conflicts, $application->tournament, ', which overlaps this tournament. ')
+                .'Approve only after their team has been eliminated there, or reject the application.',
             ];
         }
 
@@ -398,7 +423,7 @@ class TournamentApplications
                 ->lockForUpdate()
                 ->first();
 
-            if (!$locked) {
+            if (! $locked) {
                 return ['This application no longer exists.'];
             }
 
@@ -406,7 +431,7 @@ class TournamentApplications
                 return $problems;
             }
 
-            if (!self::markReviewed($locked, 'approved', null)) {
+            if (! self::markReviewed($locked, 'approved', null)) {
                 return ['This application has already been reviewed.'];
             }
 
@@ -432,7 +457,7 @@ class TournamentApplications
             ->get();
 
         foreach ($others as $other) {
-            if (!$other->tournament) {
+            if (! $other->tournament) {
                 continue;
             }
 
@@ -459,11 +484,11 @@ class TournamentApplications
         return DB::transaction(function () use ($application, $note) {
             $locked = TournamentApplication::whereKey($application->id)->lockForUpdate()->first();
 
-            if (!$locked) {
+            if (! $locked) {
                 return ['This application no longer exists.'];
             }
 
-            if ($locked->status !== 'pending' || !self::markReviewed($locked, 'rejected', $note)) {
+            if ($locked->status !== 'pending' || ! self::markReviewed($locked, 'rejected', $note)) {
                 return ['This application has already been reviewed.'];
             }
 

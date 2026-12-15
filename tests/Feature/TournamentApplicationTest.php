@@ -21,7 +21,9 @@ class TournamentApplicationTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $manager;
+
     private Tournament $open;
 
     protected function setUp(): void
@@ -131,7 +133,7 @@ class TournamentApplicationTest extends TestCase
             ->assertOk()
             ->assertSee('<span class="badge badge-pending">Application pending</span>', false)
             ->assertSee('Application pending')
-            ->assertDontSee('action="' . route('manager.open-tournaments.apply', $this->open) . '"', false);
+            ->assertDontSee('action="'.route('manager.open-tournaments.apply', $this->open).'"', false);
 
         $this->actingAs($this->manager)
             ->get(route('manager.open-tournaments.index'))
@@ -414,7 +416,7 @@ class TournamentApplicationTest extends TestCase
             ->get(route('manager.open-tournaments.show', $this->open))
             ->assertSee('<span class="badge badge-rejected">Application rejected</span>', false)
             ->assertSee('Reason: Registration is full.')
-            ->assertDontSee('action="' . route('manager.open-tournaments.apply', $this->open) . '"', false);
+            ->assertDontSee('action="'.route('manager.open-tournaments.apply', $this->open).'"', false);
 
         $other = User::factory()->create(['role' => 'team_manager']);
         $withoutReason = $this->pendingApplication($other);
@@ -464,9 +466,9 @@ class TournamentApplicationTest extends TestCase
             ->assertSeeInOrder(['Paolo Pending', 'Rita Rejected'])
             ->assertSee('Open Cup')
             ->assertSee('Review note: Not eligible')
-            ->assertSee('action="' . route('admin.tournament-applications.approve', $pending) . '"', false)
-            ->assertSee('action="' . route('admin.tournament-applications.reject', $pending) . '"', false)
-            ->assertDontSee('action="' . route('admin.tournament-applications.approve', $rejected) . '"', false);
+            ->assertSee('action="'.route('admin.tournament-applications.approve', $pending).'"', false)
+            ->assertSee('action="'.route('admin.tournament-applications.reject', $pending).'"', false)
+            ->assertDontSee('action="'.route('admin.tournament-applications.approve', $rejected).'"', false);
     }
 
     public function test_admin_screen_offers_only_rejection_for_a_started_tournament(): void
@@ -478,8 +480,8 @@ class TournamentApplicationTest extends TestCase
             ->get(route('admin.tournament-applications.index'))
             ->assertOk()
             ->assertSee('This tournament has already started')
-            ->assertDontSee('action="' . route('admin.tournament-applications.approve', $application) . '"', false)
-            ->assertSee('action="' . route('admin.tournament-applications.reject', $application) . '"', false);
+            ->assertDontSee('action="'.route('admin.tournament-applications.approve', $application).'"', false)
+            ->assertSee('action="'.route('admin.tournament-applications.reject', $application).'"', false);
     }
 
     public function test_only_admins_can_view_or_review_applications(): void
@@ -514,7 +516,7 @@ class TournamentApplicationTest extends TestCase
         $this->actingAs($this->manager)
             ->get(route('manager.open-tournaments.show', $this->open))
             ->assertDontSee('Application pending')
-            ->assertSee('action="' . route('manager.open-tournaments.apply', $this->open) . '"', false);
+            ->assertSee('Request to participate');
 
         $this->actingAs($this->manager)
             ->get(route('manager.open-tournaments.index'))
@@ -523,7 +525,7 @@ class TournamentApplicationTest extends TestCase
 
     public function test_admin_navigation_links_to_manager_applications(): void
     {
-        $link = 'href="' . route('admin.tournament-applications.index') . '"';
+        $link = 'href="'.route('admin.tournament-applications.index').'"';
 
         $this->actingAs($this->admin)->get(route('admin.dashboard'))->assertSee($link, false);
         $this->actingAs($this->manager)->get(route('manager.open-tournaments.index'))->assertDontSee($link, false);

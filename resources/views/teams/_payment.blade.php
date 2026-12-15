@@ -9,7 +9,7 @@
         $canSubmit = \App\Support\TeamPayments::submissionProblems(auth()->user(), $team) === [];
     @endphp
 
-    <div class="note" style="border-left-color: {{ $payment?->status === 'approved' ? 'var(--green)' : 'var(--amber)' }};" data-team-payment="{{ $team->id }}">
+    <div class="note" style="border-left-color: {{ $payment?->status === 'approved' ? 'var(--green)' : 'var(--amber)' }};" id="team-payment-{{ $team->id }}" data-team-payment="{{ $team->id }}">
         <strong>Entry fee:</strong> {{ $team->tournament->formattedEntryFee() }} —
         @if ($payment)
             <span class="badge badge-{{ $payment->status }}">{{ $payment->statusLabel() }}</span>

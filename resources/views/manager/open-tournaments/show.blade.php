@@ -198,6 +198,8 @@
                             </div>
                         @endif
 
+                        @include('manager.open-tournaments._apply-checklist', ['team' => $team, 'problems' => $reapplyProblems])
+
                         @if ($reapplyProblems === [])
                             <div class="card-footer" data-reapply>
                                 <form method="POST" action="{{ route('manager.open-tournaments.apply', $tournament) }}" class="inline-form">
@@ -229,6 +231,8 @@
                             </div>
                         @endif
 
+                        @include('manager.open-tournaments._apply-checklist', ['team' => $team, 'problems' => $reapplyProblems])
+
                         @if ($reapplyProblems === [])
                             <p class="card-text" style="margin-top: 12px;">
                                 You are eligible again, so you can resubmit this application. It still needs
@@ -258,14 +262,23 @@
                             access to the tournament until an administrator approves it.
                         </p>
 
+                        @include('manager.open-tournaments._apply-checklist', ['team' => $team, 'problems' => $applyProblems])
+
                         <div class="card-footer">
-                            <form method="POST" action="{{ route('manager.open-tournaments.apply', $tournament) }}" class="inline-form">
-                                @csrf
-                                <button type="submit" class="button button-primary" data-loading-text="Submitting…">
+                            @if ($applyProblems === [])
+                                <form method="POST" action="{{ route('manager.open-tournaments.apply', $tournament) }}" class="inline-form">
+                                    @csrf
+                                    <button type="submit" class="button button-primary" data-loading-text="Submitting…">
+                                        <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                                        Request to participate
+                                    </button>
+                                </form>
+                            @else
+                                <button type="button" class="button button-primary" disabled aria-disabled="true" data-apply-disabled>
                                     <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
                                     Request to participate
                                 </button>
-                            </form>
+                            @endif
 
                             <a href="{{ route('public.tournament', $tournament) }}" class="button button-light">
                                 View public page

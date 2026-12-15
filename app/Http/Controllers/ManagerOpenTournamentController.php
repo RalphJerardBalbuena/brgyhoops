@@ -71,7 +71,12 @@ class ManagerOpenTournamentController extends Controller
         $team = TournamentApplications::ownTeam(auth()->user(), $tournament);
         $team?->loadCount(['players as approved_players_count' => fn ($query) => $query->where('player_team.status', 'approved')]);
 
-        return view('manager.open-tournaments.show', compact('tournament', 'isAssigned', 'application', 'reapplyProblems', 'team'));
+        // First application: what still blocks it (the server rechecks on submit).
+        $applyProblems = ! $isAssigned && $application === null
+            ? TournamentApplications::submissionProblems(auth()->user(), $tournament)
+            : [];
+
+        return view('manager.open-tournaments.show', compact('tournament', 'isAssigned', 'application', 'reapplyProblems', 'applyProblems', 'team'));
     }
 
     /**
@@ -130,7 +135,7 @@ class ManagerOpenTournamentController extends Controller
         $problems = DB::transaction(function () use ($request, $team) {
             $locked = Team::whereKey($team->id)->lockForUpdate()->first();
 
-            if (!$locked) {
+            if (! $locked) {
                 return ['This team no longer exists.'];
             }
 

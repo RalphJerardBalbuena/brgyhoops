@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Tournament;
 use App\Models\User;
+use App\Support\TournamentApplications;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -103,7 +104,7 @@ class ManagerOpenTournamentsTest extends TestCase
             ->assertSee('Prize Pool')
             ->assertSee('₱50,000.00')
             ->assertDontSee('Not announced')
-            ->assertSee('href="' . route('manager.open-tournaments.show', $tournament) . '"', false);
+            ->assertSee('href="'.route('manager.open-tournaments.show', $tournament).'"', false);
     }
 
     public function test_listing_hides_empty_venue_and_shows_prize_pool_fallback(): void
@@ -157,10 +158,11 @@ class ManagerOpenTournamentsTest extends TestCase
             ->assertDontSee('Not announced')
             ->assertSee('Rules and registration notes.')
             ->assertSee('Request to participate')
-            ->assertSee('action="' . route('manager.open-tournaments.apply', $tournament) . '"', false)
+            ->assertSee('data-apply-disabled', false) // no team yet: Apply is disabled with the reason
+            ->assertSee(TournamentApplications::NO_TEAM)
             ->assertSee('Participation requires admin approval.')
-            ->assertSee('href="' . route('public.tournament', $tournament) . '"', false)
-            ->assertDontSee('action="' . route('tournaments.select', $tournament) . '"', false)
+            ->assertSee('href="'.route('public.tournament', $tournament).'"', false)
+            ->assertDontSee('action="'.route('tournaments.select', $tournament).'"', false)
             ->assertDontSee('<span class="badge badge-dark">Assigned</span>', false);
     }
 
@@ -239,8 +241,8 @@ class ManagerOpenTournamentsTest extends TestCase
             ->get(route('manager.open-tournaments.index'))
             ->assertOk()
             ->assertSeeInOrder(['<span class="badge badge-dark">Assigned</span>', 'Assigned Cup', 'Open workspace', 'Other Cup'], false)
-            ->assertSee('action="' . route('tournaments.select', $assigned) . '"', false)
-            ->assertDontSee('action="' . route('tournaments.select', $other) . '"', false);
+            ->assertSee('action="'.route('tournaments.select', $assigned).'"', false)
+            ->assertDontSee('action="'.route('tournaments.select', $other).'"', false);
         $this->assertSame(1, substr_count(
             $this->actingAs($this->manager)->get(route('manager.open-tournaments.index'))->getContent(),
             '<span class="badge badge-dark">Assigned</span>'
@@ -251,7 +253,7 @@ class ManagerOpenTournamentsTest extends TestCase
             ->assertOk()
             ->assertSee('<span class="badge badge-dark">Assigned</span>', false)
             ->assertSee('You are assigned to this tournament')
-            ->assertSee('action="' . route('tournaments.select', $assigned) . '"', false)
+            ->assertSee('action="'.route('tournaments.select', $assigned).'"', false)
             ->assertDontSee('Request to participate');
 
         // The workspace action is the existing selection flow.
@@ -355,7 +357,7 @@ class ManagerOpenTournamentsTest extends TestCase
 
     public function test_manager_navigation_links_to_open_tournaments_only_for_managers(): void
     {
-        $link = 'href="' . route('manager.open-tournaments.index') . '"';
+        $link = 'href="'.route('manager.open-tournaments.index').'"';
 
         $this->actingAs($this->manager)
             ->get(route('manager.open-tournaments.index'))
