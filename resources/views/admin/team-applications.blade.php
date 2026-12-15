@@ -1,14 +1,14 @@
 @extends('layouts.app')
 
-@section('title', 'Team Applications')
+@section('title', 'Applications')
 
 @section('content')
     <x-page-header
         kicker="Tournament Administration"
         icon="fa-clipboard-check"
-        title="Team"
+        title="Review"
         highlight="Applications"
-        description="Review teams submitted by managers and decide whether to admit them into the tournament."
+        description="Step 1: approve managers' requests to take part in a tournament. Step 2: review the teams and rosters they submit."
     >
         <a href="{{ route('admin.tournaments.index') }}" class="button button-outline">
             <i class="fa-solid fa-trophy" aria-hidden="true"></i>
@@ -19,6 +19,8 @@
     <div class="page-body">
         <div class="container">
             @include('partials.flash')
+
+            @include('admin._manager-requests', $managerRequests)
 
             <section class="grid grid-3 page-section">
                 <div class="card stat-card">
@@ -55,7 +57,7 @@
             <section class="page-section">
                 <div class="section-heading">
                     <div>
-                        <div class="section-kicker">Applications</div>
+                        <div class="section-kicker">Step 2 · Teams</div>
                         <h2>Submitted Teams</h2>
                         <p>Pending applications are listed first.</p>
                     </div>

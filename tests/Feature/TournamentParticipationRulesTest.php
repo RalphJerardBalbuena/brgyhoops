@@ -253,7 +253,7 @@ class TournamentParticipationRulesTest extends TestCase
         $application = $this->application();
 
         $this->actingAs($this->admin)
-            ->get(route('admin.tournament-applications.index'))
+            ->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee('is still taking part in New League')
             ->assertDontSee('action="' . route('admin.tournament-applications.approve', $application) . '"', false)
@@ -318,7 +318,7 @@ class TournamentParticipationRulesTest extends TestCase
         $this->assertHasAccess($this->target, false);
 
         $this->actingAs($this->admin)
-            ->get(route('admin.tournament-applications.index'))
+            ->get(route('admin.team-applications.index'))
             ->assertSee('Legacy Planned has no dates set, so an overlap cannot be ruled out.')
             ->assertDontSee('action="' . route('admin.tournament-applications.approve', $this->application()) . '"', false);
     }
@@ -416,7 +416,7 @@ class TournamentParticipationRulesTest extends TestCase
         $this->assertHasAccess($legacy, false);
 
         $this->actingAs($this->admin)
-            ->get(route('admin.tournament-applications.index'))
+            ->get(route('admin.team-applications.index'))
             ->assertSee('This tournament has no dates set yet, so it may overlap.')
             ->assertDontSee('action="' . route('admin.tournament-applications.approve', $this->application($legacy)) . '"', false);
     }

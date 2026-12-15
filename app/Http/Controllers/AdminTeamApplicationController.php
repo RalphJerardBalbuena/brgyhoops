@@ -3,14 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Team;
+use App\Models\Tournament;
 use App\Models\User;
-use Illuminate\Support\Facades\DB;
 use App\Notifications\TeamApplicationReviewed;
 use App\Support\RosterRules;
-use App\Support\TeamPayments;
 use App\Support\SafeNotifier;
-use Illuminate\Http\Request;
+use App\Support\TeamPayments;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class AdminTeamApplicationController extends Controller
@@ -39,15 +40,15 @@ class AdminTeamApplicationController extends Controller
         $playerReview = Team::supportsPlayerReview();
 
         $applications = Team::with(array_merge([
-                'tournament',
-                'manager',
-                'roster' => fn ($query) => $query->orderBy('name'),
-            ], $playerReview ? ['submittedPlayers' => fn ($query) => $query->orderBy('name')] : [],
-               \App\Models\Tournament::supportsEntryFee() ? ['payment'] : []))
+            'tournament',
+            'manager',
+            'roster' => fn ($query) => $query->orderBy('name'),
+        ], $playerReview ? ['submittedPlayers' => fn ($query) => $query->orderBy('name')] : [],
+            Tournament::supportsEntryFee() ? ['payment'] : []))
             ->whereIn('application_status', [
-                'pending',
-                'approved',
-                'rejected',
+             'pending',
+             'approved',
+             'rejected',
             ])
             ->orderByRaw("
                 CASE
@@ -60,7 +61,10 @@ class AdminTeamApplicationController extends Controller
             ->orderByDesc('applied_at')
             ->get();
 
-        return view('admin.team-applications', compact('applications', 'playerReview'));
+        // Managers' tournament requests (step 1) are shown above the teams.
+        $managerRequests = AdminTournamentApplicationController::managerRequestData();
+
+        return view('admin.team-applications', compact('applications', 'playerReview', 'managerRequests'));
     }
 
     /**
@@ -80,7 +84,7 @@ class AdminTeamApplicationController extends Controller
 
         $redirect = redirect()->route('admin.team-applications.index');
 
-        if (!in_array($team->application_status, RosterRules::PLAYER_REVIEW_STATUSES, true)) {
+        if (! in_array($team->application_status, RosterRules::PLAYER_REVIEW_STATUSES, true)) {
             return $redirect->with('error', 'Players can be reviewed only on submitted or approved teams.');
         }
 
@@ -104,7 +108,7 @@ class AdminTeamApplicationController extends Controller
 
         return $redirect->with(
             'success',
-            ($player?->name ?? 'The player') . ' was rejected from ' . $team->name . '. The team itself was not rejected; set a replacement deadline so the manager can replace the player.'
+            ($player?->name ?? 'The player').' was rejected from '.$team->name.'. The team itself was not rejected; set a replacement deadline so the manager can replace the player.'
         );
     }
 
@@ -122,7 +126,7 @@ class AdminTeamApplicationController extends Controller
 
         $redirect = redirect()->route('admin.team-applications.index');
 
-        if (!in_array($team->application_status, RosterRules::PLAYER_REVIEW_STATUSES, true)) {
+        if (! in_array($team->application_status, RosterRules::PLAYER_REVIEW_STATUSES, true)) {
             return $redirect->with('error', 'A replacement deadline can be set only on submitted or approved teams.');
         }
 
@@ -135,7 +139,7 @@ class AdminTeamApplicationController extends Controller
 
         $team->forceFill(['replacement_deadline' => $deadline])->save();
 
-        return $redirect->with('success', 'Replacement deadline for ' . $team->name . ' set to ' . RosterRules::localDeadline($team)->format('M d, Y h:i A') . ' (Philippine time).');
+        return $redirect->with('success', 'Replacement deadline for '.$team->name.' set to '.RosterRules::localDeadline($team)->format('M d, Y h:i A').' (Philippine time).');
     }
 
     /**
@@ -158,14 +162,14 @@ class AdminTeamApplicationController extends Controller
         if ($problems = RosterRules::approvalProblems($team)) {
             return redirect()
                 ->route('admin.team-applications.index')
-                ->with('error', $team->name . ': ' . implode(' ', $problems) . ' Reject it with a reason so the manager can fix the roster.');
+                ->with('error', $team->name.': '.implode(' ', $problems).' Reject it with a reason so the manager can fix the roster.');
         }
 
         // S4.3: a paid tournament needs a verified entry fee payment first.
         if ($paymentProblem = TeamPayments::approvalProblem($team)) {
             return redirect()
                 ->route('admin.team-applications.index')
-                ->with('error', $team->name . ': ' . $paymentProblem . ' Verify the payment before approving the team.');
+                ->with('error', $team->name.': '.$paymentProblem.' Verify the payment before approving the team.');
         }
 
         $team->application_status = 'approved';
@@ -191,7 +195,7 @@ class AdminTeamApplicationController extends Controller
         // player rejections (an explicit admin decision, never automatic).
         $flaggedApproved = $team->application_status === 'approved' && RosterRules::reviewProblems($team) !== [];
 
-        if ($team->application_status !== 'pending' && !$flaggedApproved) {
+        if ($team->application_status !== 'pending' && ! $flaggedApproved) {
             return redirect()
                 ->route('admin.team-applications.index')
                 ->with('error', 'Only pending applications can be rejected.');

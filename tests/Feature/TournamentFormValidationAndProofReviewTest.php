@@ -22,6 +22,7 @@ class TournamentFormValidationAndProofReviewTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $manager;
 
     protected function setUp(): void
@@ -131,7 +132,7 @@ class TournamentFormValidationAndProofReviewTest extends TestCase
             ->getContent();
 
         foreach (['type', 'group_count', 'qualifiers_per_group', 'end_date'] as $field) {
-            $this->assertMatchesRegularExpression('/<div class="field[^"]*has-error[^"]*">\s*<label for="' . $field . '"/', $html, "{$field} should be highlighted");
+            $this->assertMatchesRegularExpression('/<div class="field[^"]*has-error[^"]*">\s*<label for="'.$field.'"/', $html, "{$field} should be highlighted");
         }
     }
 
@@ -178,15 +179,15 @@ class TournamentFormValidationAndProofReviewTest extends TestCase
         $payment = TeamPayment::sole();
         $proofUrl = route('payments.proof', $payment);
 
-        $this->actingAs($this->admin)->get(route('admin.tournament-applications.index'))
+        $this->actingAs($this->admin)->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee('Mara Manager')
             ->assertSee('Mara Mavericks')
             ->assertSee('Paid Open Cup')
             ->assertSee('Pending Verification')
-            ->assertSee('<img src="' . $proofUrl . '" alt="Proof of payment submitted by Mara Mavericks"', false)
-            ->assertSee('data-dialog-open="proof-dialog-' . $team->id . '"', false)
-            ->assertSee('<dialog id="proof-dialog-' . $team->id . '"', false)
+            ->assertSee('<img src="'.$proofUrl.'" alt="Proof of payment submitted by Mara Mavericks"', false)
+            ->assertSee('data-dialog-open="proof-dialog-'.$team->id.'"', false)
+            ->assertSee('<dialog id="proof-dialog-'.$team->id.'"', false)
             ->assertSee('Open image in new tab')
             ->assertSee(route('admin.payments.approve', $payment), false)
             ->assertDontSee($payment->proof_path);
@@ -205,7 +206,7 @@ class TournamentFormValidationAndProofReviewTest extends TestCase
 
         $this->actingAs($this->admin)->get(route('admin.team-applications.index'))
             ->assertOk()
-            ->assertSee('<img src="' . route('payments.proof', TeamPayment::sole()) . '"', false)
+            ->assertSee('<img src="'.route('payments.proof', TeamPayment::sole()).'"', false)
             ->assertSee('Click to enlarge');
     }
 
@@ -213,7 +214,7 @@ class TournamentFormValidationAndProofReviewTest extends TestCase
     {
         $this->applicantWithTeam();
 
-        $this->actingAs($this->admin)->get(route('admin.tournament-applications.index'))
+        $this->actingAs($this->admin)->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee('No proof of payment uploaded.')
             ->assertSee('data-payment-missing', false)
@@ -225,7 +226,7 @@ class TournamentFormValidationAndProofReviewTest extends TestCase
     {
         $this->applicantWithTeam(0);
 
-        $this->actingAs($this->admin)->get(route('admin.tournament-applications.index'))
+        $this->actingAs($this->admin)->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee('Free tournament: no proof of payment is required.')
             ->assertDontSee('No proof of payment uploaded.');
@@ -238,9 +239,9 @@ class TournamentFormValidationAndProofReviewTest extends TestCase
         $payment = TeamPayment::sole();
 
         $this->actingAs($this->admin)
-            ->from(route('admin.tournament-applications.index'))
+            ->from(route('admin.team-applications.index'))
             ->patch(route('admin.payments.approve', $payment))
-            ->assertRedirect(route('admin.tournament-applications.index'))
+            ->assertRedirect(route('admin.team-applications.index'))
             ->assertSessionHas('success', 'Payment verified.');
 
         $this->assertSame('approved', $payment->fresh()->status);
@@ -273,7 +274,7 @@ class TournamentFormValidationAndProofReviewTest extends TestCase
             ->assertOk()
             ->assertHeader('Content-Type', 'image/png')
             ->assertHeader('X-Content-Type-Options', 'nosniff')
-            ->assertHeader('Content-Disposition', 'inline; filename="payment-proof-' . $payment->id . '"');
+            ->assertHeader('Content-Disposition', 'inline; filename="payment-proof-'.$payment->id.'"');
 
         $this->actingAs($this->manager)->get($url)->assertOk();
         $this->actingAs(User::factory()->create(['role' => 'team_manager']))->get($url)->assertForbidden();
@@ -292,7 +293,7 @@ class TournamentFormValidationAndProofReviewTest extends TestCase
         Storage::disk('local')->put('secret.txt', 'top secret');
         Storage::disk('local')->put('payment-proofs/1/ok.png', 'x');
 
-        $payment = new TeamPayment();
+        $payment = new TeamPayment;
         $payment->forceFill([
             'team_id' => $team->id, 'tournament_id' => $team->tournament_id, 'amount' => 500,
             'proof_path' => 'payment-proofs/../secret.txt', 'proof_mime' => 'image/png', 'status' => 'pending',

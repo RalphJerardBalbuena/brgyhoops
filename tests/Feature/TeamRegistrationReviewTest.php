@@ -204,7 +204,7 @@ class TeamRegistrationReviewTest extends TestCase
         // Also on the manager application review, before deciding.
         $this->open->applications()->create(['user_id' => $this->manager->id]);
         $this->actingAs($this->admin)
-            ->get(route('admin.tournament-applications.index'))
+            ->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee($team->name)
             ->assertSee('Pending Pete');
@@ -216,7 +216,7 @@ class TeamRegistrationReviewTest extends TestCase
         $this->open->applications()->create(['user_id' => $this->manager->id]);
 
         $this->actingAs($this->admin)
-            ->get(route('admin.tournament-applications.index'))
+            ->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee('This manager has no team in this tournament yet.');
     }
@@ -227,7 +227,7 @@ class TeamRegistrationReviewTest extends TestCase
         $this->get(route('admin.team-applications.index'))->assertRedirect('/login');
 
         $this->actingAs($this->manager)->get(route('admin.team-applications.index'))->assertForbidden();
-        $this->actingAs($this->manager)->get(route('admin.tournament-applications.index'))->assertForbidden();
+        $this->actingAs($this->manager)->get(route('admin.team-applications.index'))->assertForbidden();
     }
 
     /*

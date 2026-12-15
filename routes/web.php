@@ -104,7 +104,8 @@ Route::middleware(['auth', 'role:admin'])->group(function () {
         ->name('admin.payments.reject');
 
     // Manager tournament applications (separate from team roster applications)
-    Route::get('/admin/tournament-applications', [AdminTournamentApplicationController::class, 'index'])
+    // The Manager Applications page was merged into Applications.
+    Route::permanentRedirect('/admin/tournament-applications', '/admin/team-applications')
         ->name('admin.tournament-applications.index');
 
     Route::patch('/admin/tournament-applications/{application}/approve', [AdminTournamentApplicationController::class, 'approve'])

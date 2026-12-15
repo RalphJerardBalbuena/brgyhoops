@@ -295,7 +295,7 @@ class TournamentApplicationTest extends TestCase
         $application = $this->pendingApplication();
 
         $this->approve($application)
-            ->assertRedirect(route('admin.tournament-applications.index'))
+            ->assertRedirect(route('admin.team-applications.index').'#manager-requests')
             ->assertSessionHas('success');
 
         $application->refresh();
@@ -404,7 +404,7 @@ class TournamentApplicationTest extends TestCase
         $withReason = $this->pendingApplication();
 
         $this->reject($withReason, ['admin_review_note' => 'Registration is full.'])
-            ->assertRedirect(route('admin.tournament-applications.index'))
+            ->assertRedirect(route('admin.team-applications.index').'#manager-requests')
             ->assertSessionHasNoErrors()
             ->assertSessionHas('success', 'Application rejected.');
 
@@ -438,7 +438,7 @@ class TournamentApplicationTest extends TestCase
         $application = $this->pendingApplication();
 
         $this->actingAs($this->admin)
-            ->from(route('admin.tournament-applications.index'))
+            ->from(route('admin.team-applications.index'))
             ->patch(route('admin.tournament-applications.reject', $application), ['admin_review_note' => str_repeat('x', 1001)])
             ->assertSessionHasErrors('admin_review_note');
 
@@ -461,7 +461,7 @@ class TournamentApplicationTest extends TestCase
         $pending = $this->pendingApplication($pendingManager);
 
         $this->actingAs($this->admin)
-            ->get(route('admin.tournament-applications.index'))
+            ->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSeeInOrder(['Paolo Pending', 'Rita Rejected'])
             ->assertSee('Open Cup')
@@ -477,7 +477,7 @@ class TournamentApplicationTest extends TestCase
         $this->travelTo('2026-11-10 04:00:00');
 
         $this->actingAs($this->admin)
-            ->get(route('admin.tournament-applications.index'))
+            ->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee('This tournament has already started')
             ->assertDontSee('action="'.route('admin.tournament-applications.approve', $application).'"', false)
@@ -488,13 +488,13 @@ class TournamentApplicationTest extends TestCase
     {
         $application = $this->pendingApplication();
 
-        $this->get(route('admin.tournament-applications.index'))->assertRedirect('/login');
+        $this->get(route('admin.team-applications.index'))->assertRedirect('/login');
         $this->patch(route('admin.tournament-applications.approve', $application))->assertRedirect('/login');
 
         foreach (['team_manager', 'player'] as $role) {
             $user = User::factory()->create(['role' => $role]);
 
-            $this->actingAs($user)->get(route('admin.tournament-applications.index'))->assertForbidden();
+            $this->actingAs($user)->get(route('admin.team-applications.index'))->assertForbidden();
             $this->approve($application, $user)->assertForbidden();
             $this->reject($application, [], $user)->assertForbidden();
         }
@@ -523,12 +523,31 @@ class TournamentApplicationTest extends TestCase
             ->assertDontSee('Application pending');
     }
 
-    public function test_admin_navigation_links_to_manager_applications(): void
+    public function test_manager_applications_page_is_merged_into_applications(): void
     {
-        $link = 'href="'.route('admin.tournament-applications.index').'"';
+        $old = 'href="'.route('admin.tournament-applications.index').'"';
 
-        $this->actingAs($this->admin)->get(route('admin.dashboard'))->assertSee($link, false);
-        $this->actingAs($this->manager)->get(route('manager.open-tournaments.index'))->assertDontSee($link, false);
+        // No separate menu item any more; the old URL redirects to Applications.
+        $this->actingAs($this->admin)->get(route('admin.dashboard'))
+            ->assertDontSee($old, false)
+            ->assertDontSee('Manager Applications')
+            ->assertSee('href="'.route('admin.team-applications.index').'"', false);
+
+        $this->actingAs($this->admin)->get('/admin/tournament-applications')
+            ->assertStatus(301)
+            ->assertRedirect('/admin/team-applications');
+
+        // The Applications page now holds the Manager Requests section with its actions.
+        $application = $this->pendingApplication();
+        $this->actingAs($this->admin)->get(route('admin.team-applications.index'))
+            ->assertOk()
+            ->assertSee('data-manager-requests', false)
+            ->assertSee('Manager Requests')
+            ->assertSee(route('admin.tournament-applications.approve', $application), false)
+            ->assertSee(route('admin.tournament-applications.reject', $application), false);
+
+        $this->actingAs($this->manager)->get(route('manager.open-tournaments.index'))
+            ->assertDontSee(route('admin.team-applications.index'), false);
     }
 
     /*
@@ -547,15 +566,12 @@ class TournamentApplicationTest extends TestCase
 
         $application = $this->pendingApplication();
 
-        // Tournament applications do not show on the team review screen, and vice versa.
+        // Both are on the Applications page, as separate sections with separate actions.
         $this->actingAs($this->admin)
             ->get(route('admin.team-applications.index'))
             ->assertSee('Roster Five')
-            ->assertDontSee(route('admin.tournament-applications.approve', $application), false);
-
-        $this->actingAs($this->admin)
-            ->get(route('admin.tournament-applications.index'))
-            ->assertDontSee('Roster Five');
+            ->assertSee(route('admin.tournament-applications.approve', $application), false)
+            ->assertSeeInOrder(['Manager Requests', 'Submitted Teams']);
 
         // Reviewing one does not touch the other.
         $this->approve($application);

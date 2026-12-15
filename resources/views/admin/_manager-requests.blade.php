@@ -1,63 +1,15 @@
-@extends('layouts.app')
-
-@section('title', 'Manager Applications')
-
-@section('content')
-    <x-page-header
-        kicker="Tournament Administration"
-        icon="fa-file-signature"
-        title="Manager"
-        highlight="Applications"
-        description="Review team managers' requests to take part in upcoming tournaments. Approving an application gives the manager access to the tournament's workspace. Team roster submissions are reviewed separately under Applications."
-    >
-        <a href="{{ route('admin.tournaments.index') }}" class="button button-outline">
-            <i class="fa-solid fa-trophy" aria-hidden="true"></i>
-            Tournaments
-        </a>
-    </x-page-header>
-
-    <div class="page-body">
-        <div class="container">
-            @include('partials.flash')
-
-            <section class="grid grid-3 page-section">
-                <div class="card stat-card">
-                    <div class="card-icon" style="background: var(--amber-soft); color: var(--amber);">
-                        <i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>
-                    </div>
-                    <div>
-                        <span class="stat-number">{{ $applications->where('status', 'pending')->count() }}</span>
-                        <span class="stat-label">Pending Review</span>
-                    </div>
-                </div>
-
-                <div class="card stat-card">
-                    <div class="card-icon" style="background: var(--green-soft); color: var(--green);">
-                        <i class="fa-solid fa-circle-check" aria-hidden="true"></i>
-                    </div>
-                    <div>
-                        <span class="stat-number">{{ $applications->where('status', 'approved')->count() }}</span>
-                        <span class="stat-label">Approved</span>
-                    </div>
-                </div>
-
-                <div class="card stat-card">
-                    <div class="card-icon">
-                        <i class="fa-solid fa-circle-xmark" aria-hidden="true"></i>
-                    </div>
-                    <div>
-                        <span class="stat-number">{{ $applications->where('status', 'rejected')->count() }}</span>
-                        <span class="stat-label">Rejected</span>
-                    </div>
-                </div>
-            </section>
-
-            <section class="page-section">
+{{--
+    Managers' tournament applications (formerly the separate Manager
+    Applications page). Expects: $applications (TournamentApplication),
+    $teams, $playerReview, $attempts, $latestIds from
+    AdminTournamentApplicationController::managerRequestData().
+--}}
+            <section class="page-section" id="manager-requests" data-manager-requests>
                 <div class="section-heading">
                     <div>
-                        <div class="section-kicker">Applications</div>
-                        <h2>Tournament Requests</h2>
-                        <p>Pending applications are listed first.</p>
+                        <div class="section-kicker">Step 1 · Managers</div>
+                        <h2>Manager Requests</h2>
+                        <p>Managers asking to take part in a tournament ({{ $applications->where('status', 'pending')->count() }} pending). Approving gives the manager access to the tournament's workspace. Pending requests are listed first.</p>
                     </div>
                 </div>
 
@@ -240,6 +192,3 @@
                     @endforelse
                 </div>
             </section>
-        </div>
-    </div>
-@endsection

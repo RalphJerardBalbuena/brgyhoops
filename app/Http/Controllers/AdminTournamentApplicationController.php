@@ -3,11 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Team;
+use App\Models\Tournament;
 use App\Models\TournamentApplication;
 use App\Support\TournamentApplications;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\View\View;
 
 /**
  * Admin review of managers' tournament applications.
@@ -29,12 +29,13 @@ class AdminTournamentApplicationController extends Controller
     }
 
     /**
-     * List applications, pending first, newest first within each status.
+     * Data for the Manager Requests section of the Applications page:
+     * applications, pending first, newest first within each status.
+     *
+     * @return array<string, mixed>
      */
-    public function index(): View
+    public static function managerRequestData(): array
     {
-        $this->authorizeAdmin();
-
         $applications = TournamentApplication::with(['tournament', 'manager'])
             ->orderByRaw("
                 CASE
@@ -53,7 +54,7 @@ class AdminTournamentApplicationController extends Controller
         // applications per tournament so the latest one is the active
         // application and earlier ones are shown as history.
         $attempts = $applications
-            ->groupBy(fn (TournamentApplication $application) => $application->tournament_id . ':' . $application->user_id)
+            ->groupBy(fn (TournamentApplication $application) => $application->tournament_id.':'.$application->user_id)
             ->map(fn ($group) => $group->sortBy('id')->values());
 
         $latestIds = $attempts->map(fn ($group) => $group->last()->id)->values()->all();
@@ -63,18 +64,18 @@ class AdminTournamentApplicationController extends Controller
         $playerReview = Team::supportsPlayerReview();
 
         $teams = Team::with(array_merge(
-                ['tournament', 'roster'],
-                $playerReview ? ['submittedPlayers' => fn ($query) => $query->orderBy('name')] : [],
-                // The team's entry fee proof, so it can be inspected before approving.
-                \App\Models\Tournament::supportsEntryFee() ? ['payment'] : []
-            ))
+            ['tournament', 'roster'],
+            $playerReview ? ['submittedPlayers' => fn ($query) => $query->orderBy('name')] : [],
+            // The team's entry fee proof, so it can be inspected before approving.
+            Tournament::supportsEntryFee() ? ['payment'] : []
+        ))
             ->whereIn('tournament_id', $applications->pluck('tournament_id')->unique())
             ->whereIn('user_id', $applications->pluck('user_id')->unique())
             ->orderBy('id')
             ->get()
-            ->groupBy(fn (Team $team) => $team->tournament_id . ':' . $team->user_id);
+            ->groupBy(fn (Team $team) => $team->tournament_id.':'.$team->user_id);
 
-        return view('admin.tournament-applications', compact('applications', 'teams', 'playerReview', 'attempts', 'latestIds'));
+        return compact('applications', 'teams', 'playerReview', 'attempts', 'latestIds');
     }
 
     /**
@@ -110,7 +111,7 @@ class AdminTournamentApplicationController extends Controller
      */
     private function result(array $problems, string $success): RedirectResponse
     {
-        $redirect = redirect()->route('admin.tournament-applications.index');
+        $redirect = redirect()->to(route('admin.team-applications.index').'#manager-requests');
 
         return $problems === []
             ? $redirect->with('success', $success)

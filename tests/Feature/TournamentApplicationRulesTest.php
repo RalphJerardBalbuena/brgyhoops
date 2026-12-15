@@ -245,7 +245,7 @@ class TournamentApplicationRulesTest extends TestCase
             ->assertSee('You are still taking part in A Cup, which overlaps these dates.');
 
         $this->actingAs($this->admin)
-            ->get(route('admin.tournament-applications.index'))
+            ->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee('Schedule conflict')
             ->assertDontSee('action="' . route('admin.tournament-applications.approve', $bApp) . '"', false)

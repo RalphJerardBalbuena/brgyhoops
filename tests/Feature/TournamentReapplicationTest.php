@@ -155,7 +155,7 @@ class TournamentReapplicationTest extends TestCase
 
         // The admin sees the new proof on the new application.
         $payment = TeamPayment::sole();
-        $this->actingAs($this->admin)->get(route('admin.tournament-applications.index'))
+        $this->actingAs($this->admin)->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee('<img src="'.route('payments.proof', $payment).'"', false)
             ->assertSee('Pending Verification');
@@ -279,7 +279,7 @@ class TournamentReapplicationTest extends TestCase
         $this->apply();
         $second = $this->latest();
 
-        $html = $this->actingAs($this->admin)->get(route('admin.tournament-applications.index'))
+        $html = $this->actingAs($this->admin)->get(route('admin.team-applications.index'))
             ->assertOk()
             ->assertSee('Earlier application (history).')
             ->assertSee('Reapplication')
