@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Game;
 use App\Models\Team;
 use App\Notifications\PlayerJoinRequestReceived;
 use App\Notifications\PlayerJoinRequestReviewed;
@@ -17,8 +18,8 @@ use Illuminate\Support\Facades\DB;
 class PlayerTeamController extends Controller
 {
     /**
-     * Player hub for the selected tournament: own team + roster, own requests,
-     * teams accepting players, and approved (participating) teams.
+     * Player Home for the selected tournament: next game, own team + roster,
+     * own requests, and (without a team) teams accepting players.
      */
     public function index()
     {
@@ -68,27 +69,19 @@ class PlayerTeamController extends Controller
                 ->each(fn (Team $team) => $team->setRelation('tournament', $activeTournament))
             : collect();
 
-        // Approved teams are public participants; only counts, not other rosters.
-        $participatingTeams = $activeTournament
-            ? $activeTournament->teams()
-                ->where('application_status', 'approved')
-                ->withCount($withRosterCount)
-                ->orderBy('name')
-                ->get()
-            : collect();
-
-        // Ongoing and upcoming tournaments the player is playing in, with venue and next game.
-        $myTournaments = PlayerTournaments::myTournaments($user);
+        // The team's next scheduled game, for the card at the top of Home.
+        $nextGame = $myTeam && ! $readOnly
+            ? Game::upcomingForTeams($activeTournament->id, [$myTeam->id], 1)->first()
+            : null;
 
         return view('player.teams', compact(
-            'myTournaments',
             'tournaments',
             'activeTournament',
             'readOnly',
             'myTeam',
             'myRequests',
             'teams',
-            'participatingTeams'
+            'nextGame'
         ));
     }
 

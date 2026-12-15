@@ -38,8 +38,8 @@
                     </a>
                 @elseif ($footerRole === 'player')
                     <a href="{{ route('player.teams.index') }}">
-                        <i class="fa-solid fa-people-group" aria-hidden="true"></i>
-                        Find Teams
+                        <i class="fa-solid fa-house" aria-hidden="true"></i>
+                        Home
                     </a>
                 @else
                     <a href="{{ route('login') }}">

@@ -27,7 +27,7 @@
             ['Requests', 'fa-user-check', route('manager.players.requests'), ['manager.players.*']],
         ],
         'player' => [
-            ['My Team', 'fa-people-group', route('player.teams.index'), ['player.teams.*']],
+            ['Home', 'fa-house', route('player.teams.index'), ['player.teams.*']],
             ['Schedule', 'fa-calendar-days', route('player.schedule'), ['player.schedule']],
             ['Profile', 'fa-id-card', route('player.profile.edit'), ['player.profile.*']],
             ['Public Site', 'fa-display', route('public.dashboard'), ['public.dashboard', 'public.tournament', 'public.bracket']],
