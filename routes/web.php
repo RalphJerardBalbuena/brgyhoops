@@ -287,3 +287,16 @@ Route::get('/announcements', [AnnouncementController::class, 'index'])
 Route::get('/forgot-password', function () {
     return view('auth.forgot-password');
 })->name('password.request');
+
+Route::post('/forgot-password', [AuthController::class, 'sendPasswordResetLink'])
+    ->name('password.email');
+
+Route::get('/reset-password/{token}', function (string $token) {
+    return view('auth.reset-password', [
+        'token' => $token,
+        'email' => request()->query('email'),
+    ]);
+})->name('password.reset');
+
+Route::post('/reset-password', [AuthController::class, 'resetPassword'])
+    ->name('password.update');

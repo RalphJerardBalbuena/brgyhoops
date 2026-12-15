@@ -1486,6 +1486,36 @@ textarea {
     line-height: 1.8;
 }
 
+.auth-card .form-group {
+    margin-bottom: 18px;
+}
+
+.auth-card .form-label {
+    display: block;
+    margin-bottom: 8px;
+    color: var(--black);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.auth-card .form-control {
+    width: 100%;
+    padding: 13px 14px;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--light);
+    color: var(--black);
+    font: inherit;
+    font-size: 15px;
+}
+
+.auth-card .form-control:focus {
+    border-color: var(--red);
+    background: var(--white);
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(226, 27, 35, .12);
+}
+
 .auth-back {
     display: inline-flex;
     align-items: center;

@@ -11,16 +11,36 @@
                 <h1>Forgot <span>Password?</span></h1>
 
                 <p class="auth-description">
-                    Please contact your administrator to reset your password.
+                    Enter the email address linked to your account and we will send you a password reset link.
                 </p>
 
-                <div class="note" data-password-reset-info>
-                    <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
-                    For your account's security, passwords are reset by a BrgyHoops administrator.
-                    Contact your tournament organizer and give them the email address you registered with.
-                </div>
+                @include('components.alert')
 
-                <a class="auth-back" href="/login">
+                <form action="{{ route('password.email') }}" method="POST">
+                    @csrf
+
+                    <div class="form-group">
+                        <label class="form-label" for="email">Email Address</label>
+                        <input
+                            class="form-control"
+                            id="email"
+                            name="email"
+                            type="email"
+                            value="{{ old('email') }}"
+                            placeholder="Enter your email address"
+                            autocomplete="email"
+                            required
+                            autofocus
+                        >
+                    </div>
+
+                    <button class="button button-primary button-block" type="submit" data-loading-text="Sending link…">
+                        <i class="fa-regular fa-envelope" aria-hidden="true"></i>
+                        Send Password Reset Link
+                    </button>
+                </form>
+
+                <a class="auth-back" href="{{ route('login') }}">
                     <i class="fa-solid fa-arrow-left" aria-hidden="true"></i>
                     Back to Login
                 </a>
